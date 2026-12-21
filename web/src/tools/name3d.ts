@@ -2,6 +2,7 @@
 // Erzeugt eine parametrische OpenSCAD-Datei (Customizer-Format) – nach „Als Modell speichern“ ein ganz normales Modell.
 import type { ParamValue } from "../openscad/params";
 import { TEXT_FONTS as BUNDLED_FONTS } from "../openscad/bundledFonts";
+import { t } from "../i18n";
 
 export interface Name3dColors {
   base: string;
@@ -41,11 +42,11 @@ export interface ColorPreset {
 }
 
 export const COLOR_PRESETS: Record<string, ColorPreset> = {
-  kontrast: { label: "Schwarz/Weiß", colors: { base: "#1F1F1F", name: "#F2F2F2" } },
-  rosa: { label: "Rosa", colors: { base: "#F4A6C6", name: "#FFFFFF" } },
-  himmel: { label: "Himmelblau", colors: { base: "#1E3A8A", name: "#7DD3FC" } },
-  gold: { label: "Gold", colors: { base: "#2B2B2B", name: "#D4A017" } },
-  mint: { label: "Mint", colors: { base: "#FFFFFF", name: "#34D399" } },
+  kontrast: { label: t("Schwarz/Weiß"), colors: { base: "#1F1F1F", name: "#F2F2F2" } },
+  rosa: { label: t("Rosa"), colors: { base: "#F4A6C6", name: "#FFFFFF" } },
+  himmel: { label: t("Himmelblau"), colors: { base: "#1E3A8A", name: "#7DD3FC" } },
+  gold: { label: t("Gold"), colors: { base: "#2B2B2B", name: "#D4A017" } },
+  mint: { label: t("Mint"), colors: { base: "#FFFFFF", name: "#34D399" } },
 };
 
 export const DEFAULT_SETTINGS: Name3dSettings = {
@@ -124,7 +125,8 @@ erhoehung = hoehe_gesamt - hoehe_basis;
 breite_text = max(5, breite - 2 * rand);
 
 function gross_text(s) = chr([for (c = s) let(o = ord(c))
-  (o >= 97 && o <= 122) || (o >= 224 && o <= 254 && o != 247) ? o - 32 : o == 255 ? 376 : o]);
+  (o >= 97 && o <= 122) || (o >= 224 && o <= 254 && o != 247) ? o - 32 : o == 255 ? 376
+  : o == 259 || o == 351 || o == 355 || o == 537 || o == 539 ? o - 1 : o]); // ă ş ţ ș ț
 anzeige = grossbuchstaben && text_inhalt != "" ? gross_text(text_inhalt) : text_inhalt;
 
 // Schriftzug mit Grundlinie bei y = 0, auf Zielbreite skaliert (resize skaliert um den Ursprung).

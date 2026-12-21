@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { strFromU8, unzipSync } from "fflate";
+import { t } from "../i18n";
 
 /** Ein Netz der Datei: bei 3MF ein Teil eines Objekts (Bambu: „Teil“ mit eigenem Filament), bei STL die ganze Datei. */
 export interface MeshPiece {
@@ -85,7 +86,7 @@ function parse3mf(buf: ArrayBuffer): ImportedMesh {
     let d = docs.get(path);
     if (!d) {
       const data = zip[path] ?? zip[Object.keys(zip).find((k) => k.toLowerCase() === path.toLowerCase()) ?? ""];
-      if (!data) throw new Error(`3MF: Teil „${path}“ fehlt`);
+      if (!data) throw new Error(t("3MF: Teil „{path}“ fehlt", { path }));
       d = new DOMParser().parseFromString(strFromU8(data), "application/xml");
       docs.set(path, d);
     }
@@ -189,7 +190,7 @@ function parse3mf(buf: ArrayBuffer): ImportedMesh {
     const name = om?.name || findObject(path, id)?.getAttribute("name") || `Objekt ${n}`;
     emit(path, id, parseMat(item.getAttribute("transform")), 0, { key: String(n), name, extruder: om?.extruder });
   }
-  if (!pieces.length) throw new Error("In der 3MF wurde keine Geometrie gefunden.");
+  if (!pieces.length) throw new Error(t("In der 3MF wurde keine Geometrie gefunden."));
   // Alle Netze in einem Puffer, die Teile als Ausschnitte daraus
   const positions = new Float32Array(pieces.reduce((s, p) => s + p.positions.length, 0));
   let off = 0;
@@ -207,7 +208,7 @@ export async function readMeshFile(file: File): Promise<ImportedMesh> {
   const buf = await file.arrayBuffer();
   if (/\.3mf$/i.test(file.name)) return parse3mf(buf);
   if (/\.stl$/i.test(file.name)) return parseStl(buf);
-  throw new Error("Nur STL- und 3MF-Dateien werden unterstützt.");
+  throw new Error(t("Nur STL- und 3MF-Dateien werden unterstützt."));
 }
 
 /** Begrenzungsrahmen eines Netzes. */

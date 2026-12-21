@@ -2,6 +2,7 @@
 // Marker-Fächer mit runder Sohle, dazu auf Wunsch ein Stülpdeckel. Die Fächer richten sich nach Kartengröße und Kartenzahl.
 // Erzeugt eine parametrische OpenSCAD-Datei (Customizer-Format) – nach „Als Modell speichern“ ein ganz normales Modell.
 import type { ParamValue } from "../openscad/params";
+import { t } from "../i18n";
 
 export interface InsertSettings {
   values: Record<string, ParamValue>;
@@ -10,13 +11,13 @@ export interface InsertSettings {
 
 /** Gängige Kartengrößen in mm (Breite × Höhe, ohne Hülle). */
 export const CARD_SIZES: { key: string; label: string; b: number; h: number }[] = [
-  { key: "standard", label: "Standard", b: 63.5, h: 88 },
-  { key: "euro", label: "Euro", b: 59, h: 92 },
-  { key: "us", label: "US-Brettspiel", b: 56, h: 87 },
-  { key: "mini-euro", label: "Mini Euro", b: 44, h: 68 },
-  { key: "mini-us", label: "Mini US", b: 41, h: 63 },
-  { key: "quadrat", label: "Quadrat", b: 70, h: 70 },
-  { key: "tarot", label: "Tarot", b: 70, h: 120 },
+  { key: "standard", label: t("Standard"), b: 63.5, h: 88 },
+  { key: "euro", label: t("Euro"), b: 59, h: 92 },
+  { key: "us", label: t("US-Brettspiel"), b: 56, h: 87 },
+  { key: "mini-euro", label: t("Mini Euro"), b: 44, h: 68 },
+  { key: "mini-us", label: t("Mini US"), b: 41, h: 63 },
+  { key: "quadrat", label: t("Quadrat"), b: 70, h: 70 },
+  { key: "tarot", label: t("Tarot"), b: 70, h: 120 },
 ];
 
 /** Zugabe für Kartenhüllen (Breite, Höhe) und Luft über dem Stapel – so auch im OpenSCAD-Code. */

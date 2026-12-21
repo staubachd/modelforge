@@ -1,8 +1,11 @@
 import type { ModelStats } from "./openscad/render";
+import { t, tx, type Lang } from "./i18n";
 
 export interface User {
   id: number;
   name: string;
+  /** Sprache des Benutzers – nur beim angemeldeten Benutzer in status() enthalten. */
+  lang?: Lang;
 }
 
 export interface Version {
@@ -152,11 +155,11 @@ export interface Project {
 }
 
 export const STATUS_LABELS: Record<string, string> = {
-  entwurf: "Entwurf",
-  testdruck: "Testdruck",
-  freigegeben: "Freigegeben",
-  verkauf: "Im Verkauf",
-  archiv: "Archiv",
+  entwurf: t("Entwurf"),
+  testdruck: t("Testdruck"),
+  freigegeben: t("Freigegeben"),
+  verkauf: t("Im Verkauf"),
+  archiv: t("Archiv"),
 };
 
 export class ApiError extends Error {
@@ -175,7 +178,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
   if (!res.ok) {
     if (res.status === 401 && !url.includes("/login")) window.dispatchEvent(new Event("ai3d:logout"));
-    throw new ApiError(res.status, data?.error ?? `Fehler ${res.status}`);
+    throw new ApiError(res.status, tx(data?.error as string | undefined) ?? t("Fehler {status}", { status: res.status }));
   }
   return data as T;
 }
@@ -186,6 +189,7 @@ export const api = {
   login: (name: string) => call<User>("POST", "/api/login", { name }),
   logout: () => call("POST", "/api/logout"),
   users: () => call<User[]>("GET", "/api/users"),
+  saveSettings: (lang: Lang) => call<{ lang: Lang }>("PUT", "/api/settings", { lang }),
   addUser: (name: string) => call("POST", "/api/users", { name }),
 
   projects: (q = "", status = "") =>
@@ -203,7 +207,7 @@ export const api = {
   deleteRef: (refId: number) => call("DELETE", `/api/refs/${refId}`),
   refStl: async (refId: number) => {
     const res = await fetch(`/api/refs/${refId}/stl`, { credentials: "same-origin" });
-    if (!res.ok) throw new ApiError(res.status, `Datei konnte nicht geladen werden (${res.status})`);
+    if (!res.ok) throw new ApiError(res.status, t("Datei konnte nicht geladen werden ({status})", { status: res.status }));
     return new Uint8Array(await res.arrayBuffer());
   },
   saveVersion: (id: number, body: unknown) => call<Version>("POST", `/api/projects/${id}/versions`, body),
@@ -212,7 +216,7 @@ export const api = {
   deleteFont: (fontId: number) => call("DELETE", `/api/fonts/${fontId}`),
   fontFile: async (fontId: number) => {
     const res = await fetch(`/api/fonts/${fontId}/file`, { credentials: "same-origin" });
-    if (!res.ok) throw new ApiError(res.status, `Schrift konnte nicht geladen werden (${res.status})`);
+    if (!res.ok) throw new ApiError(res.status, t("Schrift konnte nicht geladen werden ({status})", { status: res.status }));
     return new Uint8Array(await res.arrayBuffer());
   },
   /** Im Browser erzeugte 3MF im Projektordner auf dem NAS ablegen. */

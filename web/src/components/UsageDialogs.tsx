@@ -1,30 +1,29 @@
 import { useEffect, useState } from "react";
 import { api, type ProjectUsage, type RateLimit, type UsageOverview, type UsageTotals } from "../api";
+import { locale, rich, t } from "../i18n";
 
 export const fmtTokens = (n: number) =>
-  n >= 1e6 ? `${(n / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 2 })} Mio.` : n >= 1e4 ? `${Math.round(n / 1e3)} k` : n.toLocaleString("de-DE");
+  n >= 1e6 ? t("{num} Mio.", { num: (n / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2 }) }) : n >= 1e4 ? `${Math.round(n / 1e3)} k` : n.toLocaleString(locale());
 
 export const fmtUsd = (n: number | null | undefined) =>
-  n == null ? "–" : `${n.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+  n == null ? "–" : `${n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
 
 export const totalTokens = (t: Pick<UsageTotals, "input" | "output" | "cacheRead" | "cacheWrite">) =>
   t.input + t.output + t.cacheRead + t.cacheWrite;
 
 const fmtDate = (ms: number) =>
-  new Date(ms).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+  new Date(ms).toLocaleString(locale(), { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 const fmtDuration = (ms: number) => {
   const s = Math.round(ms / 1000);
   return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min` : `${s} s`;
 };
 
-const STATUS: Record<string, string> = { ok: "ok", fehler: "Fehler", abgebrochen: "abgebrochen", auth: "Anmeldung" };
+const STATUS: Record<string, string> = { ok: "ok", fehler: t("Fehler"), abgebrochen: t("abgebrochen"), auth: t("Anmeldung") };
 
 const COST_NOTE = (
   <p className="muted small">
-    Die Kosten sind der <strong>API-Gegenwert</strong>, den die gleiche Nutzung über die bezahlte Claude-API kosten würde
-    (Schätzung des Claude SDK). Über das Abo wird nichts pro Token berechnet – die Zahlen zeigen, wie viel vom
-    Abo-Kontingent ein Modell ungefähr beansprucht. „Cache“ sind wiederverwendete Eingaben, die deutlich günstiger zählen.
+    {rich("Die Kosten sind der <b>API-Gegenwert</b>, den die gleiche Nutzung über die bezahlte Claude-API kosten würde (Schätzung des Claude SDK). Über das Abo wird nichts pro Token berechnet – die Zahlen zeigen, wie viel vom Abo-Kontingent ein Modell ungefähr beansprucht. „Cache“ sind wiederverwendete Eingaben, die deutlich günstiger zählen.")}
   </p>
 );
 
@@ -34,12 +33,12 @@ function TotalsTable({ rows }: { rows: { label: string; t: UsageTotals }[] }) {
       <thead>
         <tr>
           <th />
-          <th>Aufträge</th>
-          <th>Eingabe</th>
-          <th>Cache lesen</th>
-          <th>Cache schreiben</th>
-          <th>Ausgabe</th>
-          <th>API-Gegenwert</th>
+          <th>{t("Aufträge")}</th>
+          <th>{t("Eingabe")}</th>
+          <th>{t("Cache lesen")}</th>
+          <th>{t("Cache schreiben")}</th>
+          <th>{t("Ausgabe")}</th>
+          <th>{t("API-Gegenwert")}</th>
         </tr>
       </thead>
       <tbody>
@@ -62,16 +61,16 @@ function TotalsTable({ rows }: { rows: { label: string; t: UsageTotals }[] }) {
 }
 
 const LIMIT_LABELS: Record<string, string> = {
-  five_hour: "5-Stunden-Fenster",
-  seven_day: "Woche (alle Modelle)",
-  seven_day_opus: "Woche (Opus)",
-  seven_day_sonnet: "Woche (Sonnet)",
-  overage: "Zusatzkontingent",
+  five_hour: t("5-Stunden-Fenster"),
+  seven_day: t("Woche (alle Modelle)"),
+  seven_day_opus: t("Woche (Opus)"),
+  seven_day_sonnet: t("Woche (Sonnet)"),
+  overage: t("Zusatzkontingent"),
 };
 
 function RateLimits({ limits }: { limits: RateLimit[] }) {
   if (!limits.length)
-    return <p className="muted small">Noch keine Angaben – die Auslastung meldet Claude während eines Auftrags.</p>;
+    return <p className="muted small">{t("Noch keine Angaben – die Auslastung meldet Claude während eines Auftrags.")}</p>;
   return (
     <div className="rate-limits">
       {limits.map((l) => {
@@ -81,7 +80,7 @@ function RateLimits({ limits }: { limits: RateLimit[] }) {
           <div key={l.type} className={`rate-limit status-${l.status}`}>
             <div className="rate-head">
               <span>{LIMIT_LABELS[l.type] ?? l.type}</span>
-              <strong>{pct == null ? (l.status === "allowed" ? "im Rahmen" : l.status) : `${Math.round(pct)} %`}</strong>
+              <strong>{pct == null ? (l.status === "allowed" ? t("im Rahmen") : l.status) : `${Math.round(pct)} %`}</strong>
             </div>
             {pct != null && (
               <div className="bar">
@@ -89,8 +88,8 @@ function RateLimits({ limits }: { limits: RateLimit[] }) {
               </div>
             )}
             <div className="muted small">
-              {resets && `setzt zurück: ${resets.toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" })} · `}
-              Stand {fmtDate(l.updatedAt)}
+              {resets && `${t("setzt zurück: {date}", { date: resets.toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" }) })} · `}
+              {t("Stand {date}", { date: fmtDate(l.updatedAt) })}
             </div>
           </div>
         );
@@ -104,29 +103,29 @@ export function UsageOverviewDialog({ close }: { close: () => void }) {
   const [data, setData] = useState<UsageOverview | null>(null);
   const [error, setError] = useState("");
   useEffect(() => void api.usage().then(setData).catch((e) => setError(e.message)), []);
-  const month = new Date().toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+  const month = new Date().toLocaleDateString(locale(), { month: "long", year: "numeric" });
   return (
     <div className="modal-backdrop" onClick={close}>
       <div className="modal wide" onClick={(e) => e.stopPropagation()}>
-        <h3>Claude-Verbrauch</h3>
+        <h3>{t("Claude-Verbrauch")}</h3>
         {error && <div className="form-error">{error}</div>}
         {data && (
           <>
-            <h4>Abo-Auslastung</h4>
+            <h4>{t("Abo-Auslastung")}</h4>
             <RateLimits limits={data.rateLimits} />
-            <h4>Token und API-Gegenwert</h4>
+            <h4>{t("Token und API-Gegenwert")}</h4>
             <TotalsTable
               rows={[
                 { label: month, t: data.month },
-                ...data.monthPerUser.map((u) => ({ label: `  davon ${u.user ?? "?"}`, t: u })),
-                { label: "Gesamt", t: data.all },
+                ...data.monthPerUser.map((u) => ({ label: `  ${t("davon {name}", { name: u.user ?? "?" })}`, t: u })),
+                { label: t("Gesamt"), t: data.all },
               ]}
             />
             {COST_NOTE}
           </>
         )}
         <div className="modal-actions">
-          <button onClick={close}>Schließen</button>
+          <button onClick={close}>{t("Schließen")}</button>
         </div>
       </div>
     </div>
@@ -138,24 +137,24 @@ export function ProjectUsageDialog({ usage, close }: { usage: ProjectUsage; clos
   return (
     <div className="modal-backdrop" onClick={close}>
       <div className="modal wide" onClick={(e) => e.stopPropagation()}>
-        <h3>Verbrauch dieses Modells</h3>
-        <TotalsTable rows={[{ label: "Summe", t: usage.totals }]} />
-        <h4>Aufträge</h4>
+        <h3>{t("Verbrauch dieses Modells")}</h3>
+        <TotalsTable rows={[{ label: t("Summe"), t: usage.totals }]} />
+        <h4>{t("Aufträge")}</h4>
         {usage.jobs.length === 0 ? (
-          <p className="muted">Noch keine Claude-Aufträge.</p>
+          <p className="muted">{t("Noch keine Claude-Aufträge.")}</p>
         ) : (
           <div className="usage-scroll">
             <table className="usage-table">
               <thead>
                 <tr>
-                  <th>Zeit</th>
-                  <th>Von</th>
-                  <th>Status</th>
-                  <th>Renders</th>
-                  <th>Dauer</th>
-                  <th>Eingabe (+Cache)</th>
-                  <th>Ausgabe</th>
-                  <th>API-Gegenwert</th>
+                  <th>{t("Zeit")}</th>
+                  <th>{t("Von")}</th>
+                  <th>{t("Status")}</th>
+                  <th>{t("Renders")}</th>
+                  <th>{t("Dauer")}</th>
+                  <th>{t("Eingabe (+Cache)")}</th>
+                  <th>{t("Ausgabe")}</th>
+                  <th>{t("API-Gegenwert")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -177,7 +176,7 @@ export function ProjectUsageDialog({ usage, close }: { usage: ProjectUsage; clos
         )}
         {COST_NOTE}
         <div className="modal-actions">
-          <button onClick={close}>Schließen</button>
+          <button onClick={close}>{t("Schließen")}</button>
         </div>
       </div>
     </div>

@@ -50,6 +50,8 @@ const slug = (s: string) =>
     .replace(/ö/g, "oe")
     .replace(/ü/g, "ue")
     .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // ș → s, ă → a, é → e
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60) || "modell";
@@ -316,7 +318,7 @@ export function registerProjectRoutes(app: FastifyInstance) {
     if (versionId && !v) return reply.code(404).send({ error: "Version nicht gefunden" });
 
     const now = Date.now();
-    const title = `${src.title} (Kopie)`;
+    const title = `${src.title} ${req.user!.lang === "ro" ? "(copie)" : "(Kopie)"}`;
     const r = await db.run(
       "INSERT INTO projects (title, briefing, status, tags, folder, created_by, created_at, updated_at) VALUES (?, ?, 'entwurf', ?, '', ?, ?, ?)",
       [title, src.briefing ?? "", src.tags ?? "", req.user!.id, now, now],

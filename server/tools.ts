@@ -5,6 +5,7 @@ import { z } from "zod";
 import fs from "node:fs";
 import { config } from "./config.js";
 import { agentEnv } from "./agent.js";
+import { LANG_NAMES, type Lang } from "./settings.js";
 import { emptyUsage, recordJob, recordRateLimit, trackStreamEvent } from "./usage.js";
 
 /** Werkzeug-Aufrufe gehören zu keinem Modell – im Verbrauch zählen sie unter Projekt 0 (Monat/Benutzer). */
@@ -34,7 +35,7 @@ const SignSuggestion = z.object({
   begruendung: z.string().max(400).optional(),
 });
 
-function signPrompt(r: z.infer<typeof SignRequest>) {
+function signPrompt(r: z.infer<typeof SignRequest>, lang: Lang) {
   return `Du hilfst beim Gestalten eines 3D-gedruckten Namensschilds: ein großer Buchstabe (meist der Anfangsbuchstabe),
 darüber ein Name in Schreibschrift. Gedruckt wird auf einem Bambu Lab X2D mit AMS (mehrfarbig möglich), Bauraum ${config.buildVolume.join(" × ")} mm.
 
@@ -56,7 +57,7 @@ Lass Felder weg, die du nicht ändern willst. Achte auf Druckbarkeit: sehr dünn
 Antworte ausschließlich mit einem JSON-Objekt dieser Form, ohne weiteren Text:
 {"vorlage": "...", "buchstabe": "E", "name": "Emma", "schrift_buchstabe": "...", "schrift_name": "...", "buchstabe_hoehe": 100,
  "name_hoehe": 22, "tiefe": 8, "name_y": 0, "farbe_buchstabe": "#RRGGBB", "farbe_name": "#RRGGBB", "druckart": "mehrfarbig",
- "begruendung": "ein kurzer Satz auf Deutsch, warum diese Wahl passt"}`;
+ "begruendung": "ein kurzer Satz auf ${LANG_NAMES[lang]}, warum diese Wahl passt"}`;
 }
 
 /** Erstes vollständiges JSON-Objekt aus einer Antwort lesen (Claude setzt es gelegentlich in einen Code-Block). */
@@ -91,7 +92,7 @@ const OccasionSuggestion = z.object({
   begruendung: z.string().max(400).optional(),
 });
 
-function occasionPrompt(r: z.infer<typeof OccasionRequest>) {
+function occasionPrompt(r: z.infer<typeof OccasionRequest>, lang: Lang) {
   const byOccasion = new Map<string, string[]>();
   for (const m of r.motive) byOccasion.set(m.anlass, [...(byOccasion.get(m.anlass) ?? []), `${m.zeichen} ${m.name}`]);
   return `Du hilfst, ein 3D-gedrucktes Motiv zu einem Anlass zu gestalten. Das Motiv ist ein einfarbiges Emoji (Linien-Grafik),
@@ -110,7 +111,7 @@ ${[...byOccasion].map(([a, ms]) => `- ${a}: ${ms.join(", ")}`).join("\n")}
 
 Weitere Felder:
 - anlass: einer von ${r.anlaesse.join(", ")}
-- text: kurzer Text unter dem Motiv (Name, Gruß, Datum; höchstens etwa 20 Zeichen, gut lesbar) – leer lassen, wenn nicht passend
+- text: kurzer Text unter dem Motiv (Name, Gruß, Datum; höchstens etwa 20 Zeichen, gut lesbar; Grüße auf ${LANG_NAMES[lang]}, falls nicht anders gewünscht) – leer lassen, wenn nicht passend
   oder beim Ausstecher; keine Emoji im Text
 - schrift: genau eine von ${r.schriften.map((f) => `"${f}"`).join(", ")}
 - groesse: Höhe des Motivs in mm (Anhänger 40–70, Aufsteller 60–120, Stecker 40–60, Ausstecher 50–90)
@@ -120,7 +121,7 @@ Lass Felder weg, die du nicht ändern willst. Wenn der Wunsch kein Produkt nennt
 
 Antworte ausschließlich mit einem JSON-Objekt dieser Form, ohne weiteren Text:
 {"produkt": "anhaenger", "anlass": "ostern", "motiv": "🐰", "text": "Emma", "schrift": "Fredoka", "groesse": 60, "linien": "erhaben",
- "farbe_basis": "#RRGGBB", "farbe_motiv": "#RRGGBB", "begruendung": "ein kurzer Satz auf Deutsch, warum diese Wahl passt"}`;
+ "farbe_basis": "#RRGGBB", "farbe_motiv": "#RRGGBB", "begruendung": "ein kurzer Satz auf ${LANG_NAMES[lang]}, warum diese Wahl passt"}`;
 }
 
 /** Eine Nutzernachricht mit Bildern vor dem Text (Streaming-Eingabe des SDK – ein reiner Text-Prompt kann keine Bilder tragen). */
@@ -206,7 +207,7 @@ export function registerToolRoutes(app: FastifyInstance) {
     const parsed = SignRequest.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "Bitte kurz beschreiben, wie das Schild aussehen soll." });
     const r = parsed.data;
-    return suggest(req, reply, signPrompt(r), "Du gestaltest 3D-druckbare Namensschilder und antwortest ausschließlich mit gültigem JSON.", (json) => {
+    return suggest(req, reply, signPrompt(r, req.user!.lang), "Du gestaltest 3D-druckbare Namensschilder und antwortest ausschließlich mit gültigem JSON.", (json) => {
       const suggestion = SignSuggestion.parse(json);
       // Nur Schriften übernehmen, die es wirklich gibt.
       if (suggestion.schrift_buchstabe && !r.schriften.buchstabe.includes(suggestion.schrift_buchstabe)) delete suggestion.schrift_buchstabe;
@@ -220,7 +221,7 @@ export function registerToolRoutes(app: FastifyInstance) {
     const parsed = OccasionRequest.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "Bitte kurz beschreiben, wofür das Motiv gedacht ist." });
     const r = parsed.data;
-    return suggest(req, reply, occasionPrompt(r), "Du gestaltest 3D-druckbare Deko und Geschenke zu Anlässen und antwortest ausschließlich mit gültigem JSON.", (json) => {
+    return suggest(req, reply, occasionPrompt(r, req.user!.lang), "Du gestaltest 3D-druckbare Deko und Geschenke zu Anlässen und antwortest ausschließlich mit gültigem JSON.", (json) => {
       const s = OccasionSuggestion.parse(json);
       // Nur Werte übernehmen, die das Werkzeug kennt – das Motiv muss aus dem Katalog stammen (sonst fehlt es womöglich in der Schrift).
       if (s.motiv && !r.motive.some((m) => m.zeichen === s.motiv)) delete s.motiv;

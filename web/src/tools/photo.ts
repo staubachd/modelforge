@@ -1,6 +1,7 @@
 // Foto einlesen (Lithophan): verkleinern, Helligkeit je Bildpunkt und ein JPEG für Vorschau und Referenz.
 import type { LithoImage } from "./lithophane";
 import { imageBitmap } from "./svg";
+import { t } from "../i18n";
 
 export interface Photo {
   id: number;
@@ -13,7 +14,7 @@ export interface Photo {
 /** `maxSide`: längste Bildseite nach dem Einlesen. */
 export async function readPhoto(file: File, id: number, maxSide: number): Promise<Photo> {
   const bmp = await imageBitmap(file, maxSide).catch(() => {
-    throw new Error("Das Bild lässt sich nicht lesen – bitte JPG, PNG, WebP oder SVG verwenden.");
+    throw new Error(t("Das Bild lässt sich nicht lesen – bitte JPG, PNG, WebP oder SVG verwenden."));
   });
   const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const w = Math.max(2, Math.round(bmp.width * scale)), h = Math.max(2, Math.round(bmp.height * scale));

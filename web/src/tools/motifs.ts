@@ -1,6 +1,7 @@
 // Motive für das Werkzeug „Anlass-Motive“: einfarbige Emoji aus der Schrift Noto Emoji (SIL Open Font License),
 // nach Anlässen sortiert. OpenSCAD setzt sie mit text() – Umriss per fill(), Details als Linien.
 // Jedes Motiv ist ein einzelnes Zeichen ohne Variantenwähler (U+FE0F); geprüft, dass die Schrift es enthält.
+import { t } from "../i18n";
 
 export const MOTIF_FONT = "Noto Emoji";
 
@@ -20,75 +21,75 @@ const m = (char: string, label: string): Motif => ({ char, label });
 
 export const OCCASIONS: Record<string, Occasion> = {
   weihnachten: {
-    label: "Weihnachten",
+    label: t("Weihnachten"),
     colors: { base: "#C62828", motif: "#F5F5F5" },
     motifs: [
-      m("🎄", "Tannenbaum"), m("⭐", "Stern"), m("🌟", "Leuchtstern"), m("🎅", "Weihnachtsmann"), m("🦌", "Rentier"),
-      m("⛄", "Schneemann"), m("❄", "Schneeflocke"), m("🔔", "Glocke"), m("🎁", "Geschenk"), m("🕯", "Kerze"),
-      m("👼", "Engel"), m("🍪", "Keks"), m("🧦", "Socke"), m("🎀", "Schleife"),
+      m("🎄", t("Tannenbaum")), m("⭐", t("Stern")), m("🌟", t("Leuchtstern")), m("🎅", t("Weihnachtsmann")), m("🦌", t("Rentier")),
+      m("⛄", t("Schneemann")), m("❄", t("Schneeflocke")), m("🔔", t("Glocke")), m("🎁", t("Geschenk")), m("🕯", t("Kerze")),
+      m("👼", t("Engel")), m("🍪", t("Keks")), m("🧦", t("Socke")), m("🎀", t("Schleife")),
     ],
   },
   ostern: {
-    label: "Ostern",
+    label: t("Ostern"),
     colors: { base: "#F4A6C6", motif: "#FFFFFF" },
     motifs: [
-      m("🐰", "Hasenkopf"), m("🐇", "Hase"), m("🐣", "Küken im Ei"), m("🐥", "Küken"), m("🥚", "Ei"), m("🌷", "Tulpe"),
-      m("🐑", "Lamm"), m("🌼", "Blüte"), m("🧺", "Korb"), m("🦋", "Schmetterling"),
+      m("🐰", t("Hasenkopf")), m("🐇", t("Hase")), m("🐣", t("Küken im Ei")), m("🐥", t("Küken")), m("🥚", t("Ei")), m("🌷", t("Tulpe")),
+      m("🐑", t("Lamm")), m("🌼", t("Blüte")), m("🧺", t("Korb")), m("🦋", t("Schmetterling")),
     ],
   },
   herbst: {
-    label: "Herbst",
+    label: t("Herbst"),
     colors: { base: "#E67E22", motif: "#5D4037" },
     motifs: [
-      m("🍂", "Laub"), m("🍁", "Ahornblatt"), m("🎃", "Kürbis"), m("🦔", "Igel"), m("🍄", "Pilz"), m("🌰", "Kastanie"),
-      m("🦉", "Eule"), m("🦊", "Fuchs"), m("🍎", "Apfel"), m("🐿", "Eichhörnchen"), m("🌻", "Sonnenblume"),
+      m("🍂", t("Laub")), m("🍁", t("Ahornblatt")), m("🎃", t("Kürbis")), m("🦔", t("Igel")), m("🍄", t("Pilz")), m("🌰", t("Kastanie")),
+      m("🦉", t("Eule")), m("🦊", t("Fuchs")), m("🍎", t("Apfel")), m("🐿", t("Eichhörnchen")), m("🌻", t("Sonnenblume")),
     ],
   },
   halloween: {
-    label: "Halloween",
+    label: t("Halloween"),
     colors: { base: "#1F1F1F", motif: "#F97316" },
-    motifs: [m("🎃", "Kürbis"), m("👻", "Gespenst"), m("🦇", "Fledermaus"), m("🕷", "Spinne"), m("🕸", "Spinnennetz"), m("💀", "Totenkopf"), m("🍬", "Bonbon")],
+    motifs: [m("🎃", t("Kürbis")), m("👻", t("Gespenst")), m("🦇", t("Fledermaus")), m("🕷", t("Spinne")), m("🕸", t("Spinnennetz")), m("💀", t("Totenkopf")), m("🍬", t("Bonbon"))],
   },
   geburtstag: {
-    label: "Geburtstag",
+    label: t("Geburtstag"),
     colors: { base: "#3B82F6", motif: "#FACC15" },
-    motifs: [m("🎂", "Torte"), m("🧁", "Muffin"), m("🎈", "Luftballon"), m("🎉", "Konfetti"), m("🎁", "Geschenk"), m("👑", "Krone"), m("🥳", "Partygesicht"), m("⭐", "Stern")],
+    motifs: [m("🎂", t("Torte")), m("🧁", t("Muffin")), m("🎈", t("Luftballon")), m("🎉", t("Konfetti")), m("🎁", t("Geschenk")), m("👑", t("Krone")), m("🥳", t("Partygesicht")), m("⭐", t("Stern"))],
   },
   geburt: {
-    label: "Geburt & Baby",
+    label: t("Geburt & Baby"),
     colors: { base: "#93C5FD", motif: "#FFFFFF" },
     motifs: [
-      m("👶", "Baby"), m("🍼", "Fläschchen"), m("🧸", "Teddy"), m("👣", "Füßchen"), m("🐘", "Elefant"), m("🌙", "Mond"),
-      m("🐣", "Küken"), m("🦆", "Ente"), m("⭐", "Stern"), m("🧷", "Sicherheitsnadel"),
+      m("👶", t("Baby")), m("🍼", t("Fläschchen")), m("🧸", t("Teddy")), m("👣", t("Füßchen")), m("🐘", t("Elefant")), m("🌙", t("Mond")),
+      m("🐣", t("Küken")), m("🦆", t("Ente")), m("⭐", t("Stern")), m("🧷", t("Sicherheitsnadel")),
     ],
   },
   liebe: {
-    label: "Liebe & Hochzeit",
+    label: t("Liebe & Hochzeit"),
     colors: { base: "#E11D48", motif: "#FFFFFF" },
-    motifs: [m("❤", "Herz"), m("💕", "Zwei Herzen"), m("💍", "Ring"), m("🕊", "Taube"), m("🌹", "Rose"), m("💐", "Blumenstrauß"), m("💌", "Liebesbrief"), m("🥂", "Sektgläser")],
+    motifs: [m("❤", t("Herz")), m("💕", t("Zwei Herzen")), m("💍", t("Ring")), m("🕊", t("Taube")), m("🌹", t("Rose")), m("💐", t("Blumenstrauß")), m("💌", t("Liebesbrief")), m("🥂", t("Sektgläser"))],
   },
   schule: {
-    label: "Einschulung",
+    label: t("Einschulung"),
     colors: { base: "#FACC15", motif: "#1F2937" },
-    motifs: [m("🎒", "Schulranzen"), m("✏", "Stift"), m("📚", "Bücher"), m("🍎", "Apfel"), m("🖍", "Wachsmalstift"), m("🎓", "Doktorhut")],
+    motifs: [m("🎒", t("Schulranzen")), m("✏", t("Stift")), m("📚", t("Bücher")), m("🍎", t("Apfel")), m("🖍", t("Wachsmalstift")), m("🎓", t("Doktorhut"))],
   },
   sommer: {
-    label: "Sommer",
+    label: t("Sommer"),
     colors: { base: "#38BDF8", motif: "#FDE047" },
-    motifs: [m("☀", "Sonne"), m("🌊", "Welle"), m("🐚", "Muschel"), m("⛱", "Sonnenschirm"), m("🍦", "Eis"), m("🍉", "Melone"), m("🐠", "Fisch"), m("⚓", "Anker")],
+    motifs: [m("☀", t("Sonne")), m("🌊", t("Welle")), m("🐚", t("Muschel")), m("⛱", t("Sonnenschirm")), m("🍦", t("Eis")), m("🍉", t("Melone")), m("🐠", t("Fisch")), m("⚓", t("Anker"))],
   },
   tiere: {
-    label: "Tiere",
+    label: t("Tiere"),
     colors: { base: "#F59E0B", motif: "#3F2A14" },
     motifs: [
-      m("🐶", "Hund"), m("🐱", "Katze"), m("🦊", "Fuchs"), m("🐻", "Bär"), m("🐼", "Panda"), m("🦄", "Einhorn"), m("🐴", "Pferd"),
-      m("🐸", "Frosch"), m("🐢", "Schildkröte"), m("🦁", "Löwe"), m("🐧", "Pinguin"), m("🦕", "Dino"),
+      m("🐶", t("Hund")), m("🐱", t("Katze")), m("🦊", t("Fuchs")), m("🐻", t("Bär")), m("🐼", t("Panda")), m("🦄", t("Einhorn")), m("🐴", t("Pferd")),
+      m("🐸", t("Frosch")), m("🐢", t("Schildkröte")), m("🦁", t("Löwe")), m("🐧", t("Pinguin")), m("🦕", t("Dino")),
     ],
   },
   hobby: {
-    label: "Hobby & Sport",
+    label: t("Hobby & Sport"),
     colors: { base: "#16A34A", motif: "#FFFFFF" },
-    motifs: [m("⚽", "Fußball"), m("🏀", "Basketball"), m("🎸", "Gitarre"), m("🎨", "Malen"), m("🚀", "Rakete"), m("🚗", "Auto"), m("🚂", "Lok"), m("✈", "Flugzeug"), m("🏰", "Burg")],
+    motifs: [m("⚽", t("Fußball")), m("🏀", t("Basketball")), m("🎸", t("Gitarre")), m("🎨", t("Malen")), m("🚀", t("Rakete")), m("🚗", t("Auto")), m("🚂", t("Lok")), m("✈", t("Flugzeug")), m("🏰", t("Burg"))],
   },
 };
 

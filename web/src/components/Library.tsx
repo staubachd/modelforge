@@ -3,26 +3,27 @@ import { api, STATUS_LABELS, type ProjectSummary, type RateLimit } from "../api"
 import { fmtUsd } from "./UsageDialogs";
 import NewModelDialog from "./NewModelDialog";
 import { isMeshFile } from "./ImportDialog";
+import { locale, t, tn } from "../i18n";
 
 const fmtDate = (ms: number) =>
-  new Date(ms).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  new Date(ms).toLocaleDateString(locale(), { day: "2-digit", month: "2-digit", year: "numeric" });
 
 /** „vor 20 Minuten“, „gestern“ … – für die Kachel „Weiterarbeiten“. */
 function ago(ms: number) {
   const min = Math.round((Date.now() - ms) / 60000);
-  if (min < 1) return "gerade eben";
-  if (min < 60) return `vor ${min} Minute${min === 1 ? "" : "n"}`;
+  if (min < 1) return t("gerade eben");
+  if (min < 60) return tn(min, "vor {n} Minute", "vor {n} Minuten");
   const h = Math.round(min / 60);
-  if (h < 24) return `vor ${h} Stunde${h === 1 ? "" : "n"}`;
+  if (h < 24) return tn(h, "vor {n} Stunde", "vor {n} Stunden");
   const d = Math.round(h / 24);
-  return d === 1 ? "gestern" : `vor ${d} Tagen`;
+  return tn(d, "gestern", "vor {n} Tagen");
 }
 
 /** Status in Reihenfolge des Ablaufs; „Archiv“ steht hinten. */
 const STATUS_ORDER = Object.keys(STATUS_LABELS);
 const QUOTA: [string, string][] = [
-  ["five_hour", "5 Stunden"],
-  ["seven_day", "Woche"],
+  ["five_hour", t("5 Stunden")],
+  ["seven_day", t("Woche")],
 ];
 const pct = (l?: RateLimit) => (l?.utilization == null ? null : l.utilization <= 1 ? l.utilization * 100 : l.utilization);
 
@@ -44,7 +45,7 @@ export default function Library({ open, onImport }: { open: (id: number) => void
   useEffect(() => {
     // Nur die Antwort auf die neueste Suche übernehmen – eine langsamere ältere würde sie sonst überschreiben.
     let stale = false;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setError("");
       api
         .projects(q, "")
@@ -53,7 +54,7 @@ export default function Library({ open, onImport }: { open: (id: number) => void
     }, 200);
     return () => {
       stale = true;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [q, reload]);
 
@@ -75,10 +76,10 @@ export default function Library({ open, onImport }: { open: (id: number) => void
     if (!chosen.length) return;
     const names =
       chosen.slice(0, 8).map((p) => `• ${p.title}`).join("\n") +
-      (chosen.length > 8 ? `\n… und ${chosen.length - 8} weitere` : "");
+      (chosen.length > 8 ? `\n${t("… und {n} weitere", { n: chosen.length - 8 })}` : "");
     const question =
-      `${chosen.length} Modell(e) endgültig löschen?\n\n${names}\n\n` +
-      "Alle Versionen, Dateien und der Chatverlauf werden entfernt. Das kann nicht rückgängig gemacht werden.";
+      `${tn(chosen.length, "{n} Modell endgültig löschen?", "{n} Modelle endgültig löschen?")}\n\n${names}\n\n` +
+      t("Alle Versionen, Dateien und der Chatverlauf werden entfernt. Das kann nicht rückgängig gemacht werden.");
     if (!confirm(question)) return;
     setDeleting(true);
     const failed: string[] = [];
@@ -92,7 +93,7 @@ export default function Library({ open, onImport }: { open: (id: number) => void
     setDeleting(false);
     stopSelecting();
     setReload((n) => n + 1);
-    if (failed.length) alert(`Nicht gelöscht:\n${failed.join("\n")}`);
+    if (failed.length) alert(t("Nicht gelöscht:\n{list}", { list: failed.join("\n") }));
   };
 
   const counts = new Map<string, number>();
@@ -116,41 +117,41 @@ export default function Library({ open, onImport }: { open: (id: number) => void
         if (!f || creating) return;
         e.preventDefault();
         if (isMeshFile(f)) onImport(f);
-        else alert("Zum Importieren eine STL- oder 3MF-Datei hierher ziehen.");
+        else alert(t("Zum Importieren eine STL- oder 3MF-Datei hierher ziehen."));
       }}
     >
       <div className="library-head">
         <div>
-          <h1>Modelle</h1>
+          <h1>{t("Modelle")}</h1>
           {items && (
             <p className="muted">
-              {items.length} {items.length === 1 ? "Modell" : "Modelle"}
-              {selling > 0 && `, ${selling} davon im Verkauf`}
+              {tn(items.length, "{n} Modell", "{n} Modelle")}
+              {selling > 0 && t(", {n} davon im Verkauf", { n: selling })}
             </p>
           )}
         </div>
         <span className="spacer" />
         {selecting ? (
           <>
-            <button onClick={() => setSelected(new Set(shown?.map((p) => p.id)))}>Alle auswählen</button>
+            <button onClick={() => setSelected(new Set(shown?.map((p) => p.id)))}>{t("Alle auswählen")}</button>
             <button className="danger-solid" disabled={!selected.size || deleting} onClick={() => void deleteSelected()}>
-              {deleting ? "Lösche …" : `${selected.size} löschen`}
+              {deleting ? t("Lösche …") : t("{n} löschen", { n: selected.size })}
             </button>
-            <button onClick={stopSelecting}>Fertig</button>
+            <button onClick={stopSelecting}>{t("Fertig")}</button>
           </>
         ) : (
           <>
-            <button onClick={() => onImport()} title="Vorhandene STL- oder 3MF-Datei als neues Modell übernehmen (auch per Hineinziehen)">
+            <button onClick={() => onImport()} title={t("Vorhandene STL- oder 3MF-Datei als neues Modell übernehmen (auch per Hineinziehen)")}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
               </svg>
-              Datei importieren
+              {t("Datei importieren")}
             </button>
             <button className="primary" onClick={() => setCreating(true)}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
               </svg>
-              Neues Modell
+              {t("Neues Modell")}
             </button>
           </>
         )}
@@ -166,17 +167,17 @@ export default function Library({ open, onImport }: { open: (id: number) => void
                 )}
               </span>
               <span className="continue-body">
-                <span className="muted small">Weiterarbeiten, zuletzt geändert {ago(recent.updated_at)}</span>
+                <span className="muted small">{t("Weiterarbeiten, zuletzt geändert {updated_at}", { updated_at: ago(recent.updated_at) })}</span>
                 <span className="continue-title">{recent.title}</span>
                 <span className="muted small">
-                  {STATUS_LABELS[recent.status] ?? recent.status}, Version {recent.versions}
+                  {STATUS_LABELS[recent.status] ?? recent.status}{t(", Version {versions}", { versions: recent.versions })}
                 </span>
               </span>
             </button>
           )}
           {limits.length > 0 && (
-            <div className="quota-card" title="Auslastung des Claude-Abos (gemeldet während der Aufträge)">
-              <span className="small">Abo-Kontingent</span>
+            <div className="quota-card" title={t("Auslastung des Claude-Abos (gemeldet während der Aufträge)")}>
+              <span className="small">{t("Abo-Kontingent")}</span>
               {QUOTA.map(([type, label]) => {
                 const v = pct(limits.find((l) => l.type === type));
                 return (
@@ -195,9 +196,9 @@ export default function Library({ open, onImport }: { open: (id: number) => void
       )}
 
       <div className="library-bar">
-        <input className="search" aria-label="Modelle durchsuchen" placeholder="Titel, Schlagwort oder Briefing" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="status-filter" role="group" aria-label="Nach Status filtern">
-          {[["", "Alle", items?.length ?? 0] as const, ...STATUS_ORDER.map((k) => [k, STATUS_LABELS[k], counts.get(k) ?? 0] as const)]
+        <input className="search" aria-label={t("Modelle durchsuchen")} placeholder={t("Titel, Schlagwort oder Briefing")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="status-filter" role="group" aria-label={t("Nach Status filtern")}>
+          {[["", t("Alle"), items?.length ?? 0] as const, ...STATUS_ORDER.map((k) => [k, STATUS_LABELS[k], counts.get(k) ?? 0] as const)]
             .filter(([k, , n]) => !k || n > 0 || k === status)
             .map(([k, label, n]) => (
               <button key={k || "alle"} className={`filter-chip ${status === k ? "active" : ""}`} aria-pressed={status === k} onClick={() => setStatus(k)}>
@@ -207,9 +208,9 @@ export default function Library({ open, onImport }: { open: (id: number) => void
             ))}
         </div>
         <span className="spacer" />
-        {!selecting && !!items?.length && <button onClick={() => setSelecting(true)}>Auswählen</button>}
+        {!selecting && !!items?.length && <button onClick={() => setSelecting(true)}>{t("Auswählen")}</button>}
       </div>
-      {selecting && <p className="muted small select-hint">Modelle zum Löschen anklicken.</p>}
+      {selecting && <p className="muted small select-hint">{t("Modelle zum Löschen anklicken.")}</p>}
       {error && <div className="form-error">{error}</div>}
 
       {creating && <NewModelDialog close={() => setCreating(false)} open={open} />}
@@ -217,12 +218,12 @@ export default function Library({ open, onImport }: { open: (id: number) => void
       {items && items.length === 0 && (
         <div className="empty-state">
           {q ? (
-            <p>Keine Treffer für „{q}“.</p>
+            <p>{t("Keine Treffer für „{q}“.", { q })}</p>
           ) : (
             <>
-              <p>Noch keine Modelle.</p>
+              <p>{t("Noch keine Modelle.")}</p>
               <button className="primary" onClick={() => setCreating(true)}>
-                Erstes Modell anlegen
+                {t("Erstes Modell anlegen")}
               </button>
             </>
           )}
@@ -230,7 +231,7 @@ export default function Library({ open, onImport }: { open: (id: number) => void
       )}
       {shown && items && items.length > 0 && shown.length === 0 && (
         <div className="empty-state">
-          <p>In diesem Status liegt gerade kein Modell{q ? " mit diesem Suchbegriff" : ""}.</p>
+          <p>{q ? t("In diesem Status liegt gerade kein Modell mit diesem Suchbegriff.") : t("In diesem Status liegt gerade kein Modell.")}</p>
         </div>
       )}
       <div className="cards">
@@ -246,11 +247,11 @@ export default function Library({ open, onImport }: { open: (id: number) => void
               {p.versions > 0 ? (
                 <img src={`/api/projects/${p.id}/thumb?t=${p.updated_at}`} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
               ) : (
-                <span className="muted">Noch keine Version</span>
+                <span className="muted">{t("Noch keine Version")}</span>
               )}
               {p.foreign_refs > 0 && (
-                <span className="thumb-badge" title="Enthält fremde Datei – nicht verkaufen">
-                  Fremddatei – nur privat
+                <span className="thumb-badge" title={t("Enthält fremde Datei – nicht verkaufen")}>
+                  {t("Fremddatei – nur privat")}
                 </span>
               )}
             </div>
@@ -264,7 +265,7 @@ export default function Library({ open, onImport }: { open: (id: number) => void
               <div className="card-meta faint">
                 <span>{fmtDate(p.updated_at)}</span>
                 {p.created_by && <span>{p.created_by}</span>}
-                {p.cost_usd > 0 && <span title="Claude-Verbrauch (API-Gegenwert)">≈ {fmtUsd(p.cost_usd)}</span>}
+                {p.cost_usd > 0 && <span title={t("Claude-Verbrauch (API-Gegenwert)")}>≈ {fmtUsd(p.cost_usd)}</span>}
               </div>
               {p.tags && <div className="card-tags">{p.tags}</div>}
             </div>

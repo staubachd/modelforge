@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../i18n";
 
 // Konzeptphase im Chat: Rückfragen mit Auswahlknöpfen und Entwürfe zur Auswahl.
 // Der Inhalt kommt als JSON aus der Nachricht (Werkzeuge rueckfrage / entwuerfe_vorstellen in server/agent.ts).
@@ -37,19 +38,19 @@ export function QuestionCard({ content, open, running, onSend }: { content: stri
     setPicked((p) => p.map((sel, i) => (i !== qi ? sel : sel.includes(opt) ? sel.filter((o) => o !== opt) : multi ? [...sel, opt] : [opt])));
   const answered = picked.some((p) => p.length) || extra.trim();
   const submit = async () => {
-    const lines = data.fragen.map((q, i) => `${i + 1}. ${q.frage} → ${picked[i].length ? picked[i].join(", ") : "egal / du entscheidest"}`);
-    const text = `Meine Antworten:\n${lines.join("\n")}${extra.trim() ? `\n\nDazu: ${extra.trim()}` : ""}`;
+    const lines = data.fragen.map((q, i) => `${i + 1}. ${q.frage} → ${picked[i].length ? picked[i].join(", ") : t("egal / du entscheidest")}`);
+    const text = `${t("Meine Antworten:")}\n${lines.join("\n")}${extra.trim() ? `\n\n${t("Dazu: {text}", { text: extra.trim() })}` : ""}`;
     await onSend(text);
   };
 
   return (
     <div className={`concept-card ${open ? "" : "closed"}`}>
-      <div className="msg-who">Claude fragt nach</div>
+      <div className="msg-who">{t("Claude fragt nach")}</div>
       {data.fragen.map((q, qi) => (
         <div key={qi} className="concept-question">
           <div className="concept-q">
             {q.frage}
-            {q.mehrfach && <span className="muted small"> (mehrere möglich)</span>}
+            {q.mehrfach && <span className="muted small">{" "}{t("(mehrere möglich)")}</span>}
           </div>
           <div className="concept-options">
             {q.optionen.map((o) => (
@@ -62,13 +63,13 @@ export function QuestionCard({ content, open, running, onSend }: { content: stri
       ))}
       {open && (
         <>
-          <input className="concept-extra" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="Eigene Antwort oder Ergänzung (optional)" />
+          <input className="concept-extra" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder={t("Eigene Antwort oder Ergänzung (optional)")} />
           <div className="tool-row wrap">
             <button className="claude small-btn" disabled={running || !answered} onClick={() => void submit()}>
-              Antworten
+              {t("Antworten")}
             </button>
-            <button className="small-btn" disabled={running} onClick={() => void onSend("Einfach machen – triff sinnvolle Annahmen und leg los.")}>
-              Ohne Antworten loslegen
+            <button className="small-btn" disabled={running} onClick={() => void onSend(t("Einfach machen – triff sinnvolle Annahmen und leg los."))}>
+              {t("Ohne Antworten loslegen")}
             </button>
           </div>
         </>
@@ -97,11 +98,11 @@ export function DraftsCard({
   if (!data?.entwuerfe?.length) return null;
   return (
     <div className={`concept-card ${open ? "" : "closed"}`}>
-      <div className="msg-who">Entwürfe zur Auswahl</div>
+      <div className="msg-who">{t("Entwürfe zur Auswahl")}</div>
       <div className="draft-grid">
         {data.entwuerfe.map((d, i) => (
           <div key={d.versionId} className="draft">
-            <button className="draft-thumb" onClick={() => onShowVersion(d.versionId)} title={`Version ${d.version} ansehen`}>
+            <button className="draft-thumb" onClick={() => onShowVersion(d.versionId)} title={t("Version {version} ansehen", { version: d.version })}>
               <img src={`/api/versions/${d.versionId}/png`} alt="" loading="lazy" />
               <span className="draft-letter">{LETTERS[i]}</span>
             </button>
@@ -111,17 +112,17 @@ export function DraftsCard({
               <button
                 className="claude small-btn"
                 disabled={running}
-                onClick={() => onChoose(d.versionId, `Ich nehme Entwurf ${LETTERS[i]} „${d.titel}“ (Version ${d.version}). Bitte arbeite diesen aus.`)}
+                onClick={() => onChoose(d.versionId, t("Ich nehme Entwurf {letter} „{title}“ (Version {nr}). Bitte arbeite diesen aus.", { letter: LETTERS[i], title: d.titel, nr: d.version }))}
               >
-                Diesen nehmen
+                {t("Diesen nehmen")}
               </button>
             )}
           </div>
         ))}
       </div>
       {open && (
-        <button className="small-btn" disabled={running} onClick={() => void onSend("Keiner der Entwürfe passt. Bitte schlag 2–3 neue, deutlich andere Entwürfe vor.")}>
-          Keiner passt – neue Entwürfe
+        <button className="small-btn" disabled={running} onClick={() => void onSend(t("Keiner der Entwürfe passt. Bitte schlag 2–3 neue, deutlich andere Entwürfe vor."))}>
+          {t("Keiner passt – neue Entwürfe")}
         </button>
       )}
     </div>

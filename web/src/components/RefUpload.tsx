@@ -6,6 +6,7 @@ import { computeStats, toBase64 } from "../openscad/render";
 import { groupPieces, type ImportPart } from "../tools/importModel";
 import { REF_VIEWS, snapshots } from "../openscad/snapshot";
 import { isSvgFile, readSvg, type SvgRef } from "../tools/svg";
+import { locale, rich, t, tn, tx } from "../i18n";
 
 const MAX_MB = 150;
 /** Längere Bildseite in Pixeln – mehr Auflösung bringt Claude nichts, kostet nur Token und Speicher. */
@@ -23,6 +24,8 @@ export const suggestName = (file: string) =>
     .replace(/ö/g, "oe")
     .replace(/ü/g, "ue")
     .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // ș → s, ă → a, é → e
     .replace(/[^a-z0-9_-]+/g, "_")
     .replace(/^_+|_+$/g, "")
     .slice(0, 50) || "referenz";
@@ -30,7 +33,7 @@ export const suggestName = (file: string) =>
 /** Foto einlesen (Ausrichtung laut EXIF), verkleinern und als JPEG (base64 ohne Präfix) liefern. */
 export async function readPhoto(file: File): Promise<{ jpeg: string; width: number; height: number }> {
   const bmp = await createImageBitmap(file).catch(() => {
-    throw new Error("Der Browser kann dieses Bildformat nicht lesen (z. B. HEIC) – bitte als JPEG oder PNG speichern.");
+    throw new Error(t("Der Browser kann dieses Bildformat nicht lesen (z. B. HEIC) – bitte als JPEG oder PNG speichern."));
   });
   const s = Math.min(1, PHOTO_MAX_PX / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
@@ -94,7 +97,7 @@ export default function RefUpload({
     setParsed(null);
     setError("");
     (async (): Promise<Parsed> => {
-      if (file.size > MAX_MB * 1024 * 1024) throw new Error(`Die Datei ist größer als ${MAX_MB} MB.`);
+      if (file.size > MAX_MB * 1024 * 1024) throw new Error(t("Die Datei ist größer als {MAX_MB} MB.", { MAX_MB }));
       if (photo) return { kind: "foto", ...(await readPhoto(file)) };
       if (vector) return { kind: "vektor", svg: await readSvg(file) };
       const mesh = await readMeshFile(file);
@@ -173,7 +176,7 @@ export default function RefUpload({
   return (
     <div className="modal-backdrop" onClick={() => !busy && (parsed || error) && onCancel()}>
       <div className="modal wide" onClick={(e) => e.stopPropagation()}>
-        <h3>{photo ? "Foto hochladen" : vector ? "SVG hochladen" : "Datei hochladen"}</h3>
+        <h3>{photo ? t("Foto hochladen") : vector ? t("SVG hochladen") : t("Datei hochladen")}</h3>
         <div className="ref-upload">
           <div className="ref-preview">
             {parsed?.kind === "foto" ? (
@@ -192,27 +195,25 @@ export default function RefUpload({
               <div>
                 <strong>{preview.stats.size.map((n) => n.toFixed(1)).join(" × ")} mm</strong>
                 <div className="muted small">
-                  {preview.stats.triangles.toLocaleString("de-DE")} Dreiecke
-                  {mesh.objects > 1 ? ` · ${mesh.objects} Objekte${adding && split ? "" : " (zusammengefasst)"}` : ""}
+                  {tn(preview.stats.triangles, "{n} Dreieck", "{n} Dreiecke", { n: preview.stats.triangles.toLocaleString(locale()) })}
+                  {mesh.objects > 1 && ` · ${t("{n} Objekte", { n: mesh.objects })}${adding && split ? "" : ` ${t("(zusammengefasst)")}`}`}
                 </div>
-                {tooBig && <div className="warn-text small">Sehr detailreich – Rendern mit dieser Datei kann im Browser langsam werden.</div>}
+                {tooBig && <div className="warn-text small">{t("Sehr detailreich – Rendern mit dieser Datei kann im Browser langsam werden.")}</div>}
                 {adding && mesh.painted && (
-                  <div className="warn-text small">Aufgemalte Farben (Farbmalen im Slicer) werden nicht übernommen – nur Farben ganzer Teile.</div>
+                  <div className="warn-text small">{t("Aufgemalte Farben (Farbmalen im Slicer) werden nicht übernommen – nur Farben ganzer Teile.")}</div>
                 )}
               </div>
             )}
             {parsed?.kind === "foto" && (
               <div className="muted small">
-                Wird als {parsed.width} × {parsed.height} px gespeichert. Claude sieht das Foto, kennt aber keine Maße –
-                schreib wichtige Maße am besten in den Chat.
+                {t("Wird als {width} × {height} px gespeichert. Claude sieht das Foto, kennt aber keine Maße – schreib wichtige Maße am besten in den Chat.", { width: parsed.width, height: parsed.height })}
               </div>
             )}
             {parsed?.kind === "vektor" && (
               <div>
                 <strong>{parsed.svg.stats.size.map((n) => n.toFixed(1)).join(" × ")} mm</strong>
                 <div className="muted small">
-                  Vektorgrafik als 2D-Vorlage: Claude kann sie per <code>linear_extrude() import()</code> zu Relief, Schrift-Logo,
-                  Ausstecher oder Kontur machen.
+                  {rich("Vektorgrafik als 2D-Vorlage: Claude kann sie per <code>linear_extrude() import()</code> zu Relief, Schrift-Logo, Ausstecher oder Kontur machen.")}
                 </div>
                 {parsed.svg.warnings.map((w) => (
                   <div key={w} className="warn-text small">
@@ -223,18 +224,19 @@ export default function RefUpload({
             )}
             {!photo && !vector && (
               <fieldset className="origin" disabled={busy}>
-                <legend>Was soll mit der Datei passieren?</legend>
-                <label title={canAdd ? undefined : "Claude arbeitet gerade an diesem Modell – erst danach lässt sich etwas hinzufügen."}>
+                <legend>{t("Was soll mit der Datei passieren?")}</legend>
+                <label title={canAdd ? undefined : t("Claude arbeitet gerade an diesem Modell – erst danach lässt sich etwas hinzufügen.")}>
                   <input type="radio" checked={use === "add"} disabled={!canAdd} onChange={() => setUse("add")} />
                   <span>
-                    <strong>Zum Modell hinzufügen</strong> – als eigenes Druckobjekt, wird gleich gerendert und als neue Version
-                    gespeichert; passt es nicht mit aufs Bett, kommt es auf eine weitere Platte
+                    {rich(
+                      "<b>Zum Modell hinzufügen</b> – als eigenes Druckobjekt, wird gleich gerendert und als neue Version gespeichert; passt es nicht mit aufs Bett, kommt es auf eine weitere Platte",
+                    )}
                   </span>
                 </label>
                 <label>
                   <input type="radio" checked={use === "ref"} onChange={() => setUse("ref")} />
                   <span>
-                    <strong>Nur als Referenz ablegen</strong> – Claude nutzt sie auf Zuruf als Vorlage oder baut sie gezielt ein
+                    {rich("<b>Nur als Referenz ablegen</b> – Claude nutzt sie auf Zuruf als Vorlage oder baut sie gezielt ein")}
                   </span>
                 </label>
               </fieldset>
@@ -242,7 +244,7 @@ export default function RefUpload({
             {adding && grouped.length > 1 && (
               <label className="checkbox">
                 <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} disabled={busy} />
-                Teile getrennt übernehmen ({grouped.length} Teile, mit Farben aus der Datei)
+                {t("Teile getrennt übernehmen ({n} Teile, mit Farben aus der Datei)", { n: grouped.length })}
               </label>
             )}
             {adding && parts.length > 1 && (
@@ -250,30 +252,29 @@ export default function RefUpload({
                 {parts.map((p) => (
                   <li key={p.key}>
                     <span className="swatch" style={{ background: p.color }} />
-                    {p.label}
+                    {tx(p.label)}
                   </li>
                 ))}
               </ul>
             )}
             <label>
-              {photo ? "Name" : "Name für OpenSCAD"}
+              {photo ? t("Name") : t("Name für OpenSCAD")}
               <span className="name-input">
                 <input value={name} onChange={(e) => setName(suggestName(e.target.value) || "")} />
                 <code>{photo ? ".jpg" : vector ? ".svg" : ".stl"}</code>
               </span>
             </label>
             <fieldset className="origin">
-              <legend>{photo ? "Was zeigt das Foto?" : "Herkunft der Datei"}</legend>
+              <legend>{photo ? t("Was zeigt das Foto?") : t("Herkunft der Datei")}</legend>
               <label>
                 <input type="radio" checked={origin === "eigen"} onChange={() => setOrigin("eigen")} />
                 {photo ? (
                   <span>
-                    <strong>Eigenes / neutrales Motiv</strong> – z. B. eigene Skizze, eigenes Teil, Gerät oder Einbauort, für
-                    den etwas Passendes gebaut werden soll
+                    {rich("<b>Eigenes / neutrales Motiv</b> – z. B. eigene Skizze, eigenes Teil, Gerät oder Einbauort, für den etwas Passendes gebaut werden soll")}
                   </span>
                 ) : (
                   <span>
-                    <strong>Eigene Datei</strong> – selbst konstruiert oder mit Gewerbelizenz; Ergebnis darf verkauft werden
+                    {rich("<b>Eigene Datei</b> – selbst konstruiert oder mit Gewerbelizenz; Ergebnis darf verkauft werden")}
                   </span>
                 )}
               </label>
@@ -281,13 +282,11 @@ export default function RefUpload({
                 <input type="radio" checked={origin === "fremd"} onChange={() => setOrigin("fremd")} />
                 {photo ? (
                   <span>
-                    <strong>Fremdes Design – nur privat</strong> – das Foto zeigt ein Produkt oder Modell, das nachgebaut
-                    werden soll; das Modell wird als „nur privat“ markiert
+                    {rich("<b>Fremdes Design – nur privat</b> – das Foto zeigt ein Produkt oder Modell, das nachgebaut werden soll; das Modell wird als „nur privat“ markiert")}
                   </span>
                 ) : (
                   <span>
-                    <strong>Fremde Datei – nur privat</strong> – z. B. aus dem Internet ohne Gewerbelizenz; das Modell wird
-                    als „nur privat“ markiert
+                    {rich("<b>Fremde Datei – nur privat</b> – z. B. aus dem Internet ohne Gewerbelizenz; das Modell wird als „nur privat“ markiert")}
                   </span>
                 )}
               </label>
@@ -295,16 +294,16 @@ export default function RefUpload({
             {!photo && !vector && !adding && (
               <label className="checkbox">
                 <input type="checkbox" checked={center} onChange={(e) => setCenter(e.target.checked)} />
-                Auf dem Druckbett zentrieren (empfohlen)
+                {t("Auf dem Druckbett zentrieren (empfohlen)")}
               </label>
             )}
           </div>
         </div>
         {error && <div className="form-error">{error}</div>}
         <div className="modal-actions">
-          <button onClick={onCancel}>Abbrechen</button>
+          <button onClick={onCancel}>{t("Abbrechen")}</button>
           <button className="primary" disabled={!parsed || !origin || !name || busy} onClick={() => void upload()}>
-            {busy ? "Lade hoch …" : adding ? "Hochladen und hinzufügen" : "Hochladen"}
+            {busy ? t("Lade hoch …") : adding ? t("Hochladen und hinzufügen") : t("Hochladen")}
           </button>
         </div>
       </div>

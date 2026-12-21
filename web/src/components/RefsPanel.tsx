@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { Ref } from "../api";
 import { copyText } from "../clipboard";
+import { rich, t } from "../i18n";
 
 interface Props {
   refs: Ref[];
@@ -25,8 +26,8 @@ export default function RefsPanel({ refs, ghostId, onPick, onToggleGhost, onDele
           if (f) onPick(f);
         }}
       >
-        <strong>STL, 3MF, SVG oder Foto hochladen</strong>
-        <span className="muted small">Klicken oder Datei hierher ziehen</span>
+        <strong>{t("STL, 3MF, SVG oder Foto hochladen")}</strong>
+        <span className="muted small">{t("Klicken oder Datei hierher ziehen")}</span>
         <input
           ref={input}
           type="file"
@@ -40,16 +41,14 @@ export default function RefsPanel({ refs, ghostId, onPick, onToggleGhost, onDele
         />
       </div>
       <p className="muted small">
-        STL/3MF lassen sich beim Hochladen gleich als eigenes Druckobjekt <em>zum Modell hinzufügen</em> (bei Bedarf auf
-        einer weiteren Platte). Claude sieht hochgeladene Dateien automatisch. Schreib im Chat, ob die Datei nur als <em>Vorlage</em> dienen soll
-        („baue etwas in dieser Form“) oder ob sie <em>direkt abgeändert</em> werden soll („in diese Datei zwei 5-mm-Löcher“).
-        Fotos dienen nur als Vorlage – wichtige Maße am besten dazuschreiben. SVG-Grafiken (Logos, Umrisse) kann Claude
-        direkt als 2D-Form einbinden und z. B. als Relief, Schrift oder Ausstecher extrudieren.
+        {rich(
+          "STL/3MF lassen sich beim Hochladen gleich als eigenes Druckobjekt <em>zum Modell hinzufügen</em> (bei Bedarf auf einer weiteren Platte). Claude sieht hochgeladene Dateien automatisch. Schreib im Chat, ob die Datei nur als <em>Vorlage</em> dienen soll („baue etwas in dieser Form“) oder ob sie <em>direkt abgeändert</em> werden soll („in diese Datei zwei 5-mm-Löcher“). Fotos dienen nur als Vorlage – wichtige Maße am besten dazuschreiben. SVG-Grafiken (Logos, Umrisse) kann Claude direkt als 2D-Form einbinden und z. B. als Relief, Schrift oder Ausstecher extrudieren.",
+        )}
       </p>
       {refs.map((r) => (
         <div key={r.id} className={`ref-item ${r.origin}`}>
           {r.kind !== "modell" ? (
-            <a href={`/api/refs/${r.id}/1`} target="_blank" rel="noreferrer" title="Bild groß öffnen">
+            <a href={`/api/refs/${r.id}/1`} target="_blank" rel="noreferrer" title={t("Bild groß öffnen")}>
               <img src={`/api/refs/${r.id}/1`} alt="" loading="lazy" />
             </a>
           ) : (
@@ -64,26 +63,26 @@ export default function RefsPanel({ refs, ghostId, onPick, onToggleGhost, onDele
               {r.stats ? `${r.stats.size.map((n) => n.toFixed(0)).join(" × ")} mm` : ""}
               {r.createdBy ? ` · ${r.createdBy}` : ""}
             </div>
-            <span className={`chip origin-${r.origin}`}>{r.origin === "fremd" ? "Fremd – nur privat" : r.kind === "foto" ? "Eigenes Foto" : "Eigene Datei"}</span>
+            <span className={`chip origin-${r.origin}`}>{r.origin === "fremd" ? t("Fremd – nur privat") : r.kind === "foto" ? t("Eigenes Foto") : t("Eigene Datei")}</span>
           </div>
           <div className="ref-actions">
             {r.kind !== "foto" && (
               <>
                 {r.kind === "modell" && (
-                  <button className={`small-btn ${ghostId === r.id ? "active-btn" : ""}`} onClick={() => onToggleGhost(r)} title="Halbtransparent im 3D-Viewer zeigen">
-                    {ghostId === r.id ? "Ausblenden" : "Einblenden"}
+                  <button className={`small-btn ${ghostId === r.id ? "active-btn" : ""}`} onClick={() => onToggleGhost(r)} title={t("Halbtransparent im 3D-Viewer zeigen")}>
+                    {ghostId === r.id ? t("Ausblenden") : t("Einblenden")}
                   </button>
                 )}
                 <button
                   className="small-btn"
-                  title="OpenSCAD-Befehl kopieren"
+                  title={t("OpenSCAD-Befehl kopieren")}
                   onClick={async () => {
                     const text =
                       r.kind === "vektor" ? `linear_extrude(height = 2) import("${r.name}", center = true);` : `import("${r.name}", convexity = 6);`;
-                    if (!(await copyText(text))) prompt("Kopieren nicht möglich – bitte hier markieren und mit Strg+C kopieren:", text);
+                    if (!(await copyText(text))) prompt(t("Kopieren nicht möglich – bitte hier markieren und mit Strg+C kopieren:"), text);
                   }}
                 >
-                  import() kopieren
+                  {t("import() kopieren")}
                 </button>
               </>
             )}
@@ -91,7 +90,7 @@ export default function RefsPanel({ refs, ghostId, onPick, onToggleGhost, onDele
               {r.kind === "foto" ? "JPG" : r.kind === "vektor" ? "SVG" : "STL"}
             </a>
             <button className="small-btn danger-btn" onClick={() => onDelete(r)}>
-              Löschen
+              {t("Löschen")}
             </button>
           </div>
         </div>

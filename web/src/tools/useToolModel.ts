@@ -8,6 +8,7 @@ import { build3mf, groupObjects, mergeStl, saveFile, slug } from "../openscad/ex
 import { snapshots, VIEWS } from "../openscad/snapshot";
 import type { ParamPhase } from "../components/ParamPanel";
 import { useUndoKeys } from "../components/useUndoKeys";
+import { t, tx } from "../i18n";
 
 export interface ToolSettings {
   values: Record<string, ParamValue>;
@@ -61,7 +62,7 @@ export function useToolModel<S extends ToolSettings>(opts: {
   const render = async (s: S) => {
     const gen = ++generation.current;
     const k = keyOf(s);
-    setBusy("Rendere …");
+    setBusy(t("Rendere …"));
     let r: RenderOutput;
     if (opts.renderer) {
       // Eigener Renderer: einen Takt Luft lassen, damit „Rendere …“ erscheint, bevor die Rechnung den Thread belegt.
@@ -83,7 +84,7 @@ export function useToolModel<S extends ToolSettings>(opts: {
       setOut(r);
       setError(null);
       if (!r.cached) setLastMs(r.ms);
-    } else setError(r.error ?? "Fehler beim Rendern");
+    } else setError(r.error ?? t("Fehler beim Rendern"));
     return r;
   };
   useEffect(() => {
@@ -129,7 +130,7 @@ export function useToolModel<S extends ToolSettings>(opts: {
   // --- Ergebnis ---
   const current = async () => {
     const r = lastRender.current?.key === key && lastRender.current.out.ok ? lastRender.current.out : await render(settingsRef.current);
-    if (!r.ok || !r.parts.length) throw new Error(r.error ?? "Das Modell lässt sich nicht rendern.");
+    if (!r.ok || !r.parts.length) throw new Error(r.error ?? t("Das Modell lässt sich nicht rendern."));
     return r;
   };
 
@@ -142,7 +143,7 @@ export function useToolModel<S extends ToolSettings>(opts: {
       const thumb = snapshots(r.parts, VIEWS.slice(0, 1), { lines: true })[0];
       saveFile(build3mf(title, objects, { thumbnail: Uint8Array.from(atob(thumb), (c) => c.charCodeAt(0)) }), `${slug(title)}.3mf`, "model/3mf");
     } catch (e: any) {
-      alert(`Export fehlgeschlagen: ${e.message ?? e}`);
+      alert(t("Export fehlgeschlagen: {error}", { error: tx(String(e.message ?? e)) }));
     } finally {
       setExporting(false);
     }
@@ -164,7 +165,7 @@ export function useToolModel<S extends ToolSettings>(opts: {
       });
       return id;
     } catch (e: any) {
-      alert(e.message ?? String(e));
+      alert(tx(String(e.message ?? e)));
       return null;
     } finally {
       setSaving(false);

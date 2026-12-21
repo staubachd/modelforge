@@ -14,6 +14,7 @@ import {
 import { useToolModel } from "../tools/useToolModel";
 import ParamPanel from "./ParamPanel";
 import ToolPage from "./ToolPage";
+import { t, tn } from "../i18n";
 
 /** Der Teile-Schalter gehört nicht in die Regler – Basis und Name werden immer beide gerendert. */
 const HIDDEN = new Set(["part"]);
@@ -54,7 +55,7 @@ export default function Name3DTool({ buildVolume, open }: { buildVolume: [number
   const setColors = (colors: Name3dColors) => m.commit({ ...m.settingsRef.current, colors });
 
   const v = settings.values;
-  const title = `3D-Name ${String(v.text_inhalt ?? "").trim() || "ohne Text"}`;
+  const title = t("3D-Name {text}", { text: String(v.text_inhalt ?? "").trim() || t("ohne Text") });
   const { colors } = settings;
 
   return (
@@ -62,26 +63,28 @@ export default function Name3DTool({ buildVolume, open }: { buildVolume: [number
       model={m}
       buildVolume={buildVolume}
       title={title}
-      notReady="Bitte einen Text eingeben."
+      notReady={t("Bitte einen Text eingeben.")}
       open={open}
       saveInfo={() => ({
         title,
         briefing:
-          `3D-Name: Schriftzug „${v.text_inhalt}“ (${v.schriftart}), erhaben auf einer Basis, die dem Umriss der Buchstaben folgt` +
-          (v.ebene_unterkante !== false ? ", mit gerader Standfläche und durchgehender Leiste. " : ". ") +
-          "Erstellt mit dem Werkzeug „3D-Name“.",
+          t("3D-Name: Schriftzug „{text}“ ({font}), erhaben auf einer Basis, die dem Umriss der Buchstaben folgt{extra}. Erstellt mit dem Werkzeug „3D-Name“.", {
+            text: String(v.text_inhalt),
+            font: String(v.schriftart),
+            extra: v.ebene_unterkante !== false ? t(", mit gerader Standfläche und durchgehender Leiste") : "",
+          }),
         note: "Erstellt mit dem Werkzeug „3D-Name“",
       })}
       headNote={
         loose > 0 && (
-          <span className="chip foreign-chip foreign-note" title="Diese Teile hängen nicht an der Basis und würden beim Druck abfallen.">
-            ⚠ {loose} lose{loose > 1 ? " Teile" : "s Teil"} – Rand erhöhen oder Buchstabenabstand verringern
+          <span className="chip foreign-chip foreign-note" title={t("Diese Teile hängen nicht an der Basis und würden beim Druck abfallen.")}>
+            {tn(loose, "⚠ {n} loses Teil – Rand erhöhen oder Buchstabenabstand verringern", "⚠ {n} lose Teile – Rand erhöhen oder Buchstabenabstand verringern")}
           </span>
         )
       }
     >
       <section className="tool-section">
-        <h4>Farben</h4>
+        <h4>{t("Farben")}</h4>
         <div className="tool-row wrap">
           {Object.entries(COLOR_PRESETS).map(([k, p]) => (
             <button
@@ -98,11 +101,11 @@ export default function Name3DTool({ buildVolume, open }: { buildVolume: [number
         <div className="tool-row">
           <label className="color-field">
             <input type="color" value={colors.base} onChange={(e) => setColors({ ...colors, base: e.target.value.toUpperCase() })} />
-            Basis
+            {t("Basis")}
           </label>
           <label className="color-field">
             <input type="color" value={colors.name} onChange={(e) => setColors({ ...colors, name: e.target.value.toUpperCase() })} />
-            Name
+            {t("Name")}
           </label>
         </div>
       </section>
@@ -117,7 +120,7 @@ export default function Name3DTool({ buildVolume, open }: { buildVolume: [number
         onRedo={m.redo}
         canUndo={m.canUndo}
         canRedo={m.canRedo}
-        note="Alles rendert sofort im Browser. Mit AMS zweifarbig drucken – ohne AMS per Farbwechsel auf Höhe der Basis. „Als Modell speichern“ legt ein Projekt an, in dem Claude im Chat weiterbauen kann."
+        note={t("Alles rendert sofort im Browser. Mit AMS zweifarbig drucken – ohne AMS per Farbwechsel auf Höhe der Basis. „Als Modell speichern“ legt ein Projekt an, in dem Claude im Chat weiterbauen kann.")}
       />
     </ToolPage>
   );

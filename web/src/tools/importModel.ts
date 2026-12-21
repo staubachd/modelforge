@@ -3,6 +3,7 @@
 import { bounds, type MeshPiece } from "../openscad/meshImport";
 import { PART_COLORS } from "../openscad/render";
 import { parseParams, parseParts } from "../openscad/params";
+import { t } from "../i18n";
 
 /** Mehr Teile machen Vorschau und 3MF unübersichtlich – darüber wird pro Objekt bzw. ganz zusammengefasst. */
 export const MAX_PARTS = 16;
@@ -24,6 +25,8 @@ const slug = (s: string) =>
     .replace(/ö/g, "oe")
     .replace(/ü/g, "ue")
     .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // ș → s, ă → a, é → e
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
     .slice(0, 30);
@@ -288,10 +291,10 @@ export function topLevelStatements(src: string): Stmt[] {
         j = -r; // nach dem else weiterlesen
         continue;
       }
-      if (depth < 0) throw new Error("Klammern im Code sind nicht ausgeglichen.");
+      if (depth < 0) throw new Error(t("Klammern im Code sind nicht ausgeglichen."));
       j++;
     }
-    if (depth !== 0) throw new Error("Klammern im Code sind nicht ausgeglichen.");
+    if (depth !== 0) throw new Error(t("Klammern im Code sind nicht ausgeglichen."));
     return n;
   };
   const out: Stmt[] = [];
@@ -378,7 +381,7 @@ export function addImportToCode(code: string, opts: { fileName: string; modelTit
     const line = lines[partParam.line];
     const ann = line.lastIndexOf("[");
     const close = line.lastIndexOf("]");
-    if (ann < 0 || close < ann) throw new Error("Die Teile-Liste (part) hat ein unbekanntes Format.");
+    if (ann < 0 || close < ann) throw new Error(t("Die Teile-Liste (part) hat ein unbekanntes Format."));
     const tagged = /@[A-Za-z0-9_-]/.test(line.slice(ann));
     const own = tagged ? "" : unique("modell", taken);
     const items = line
@@ -393,7 +396,7 @@ export function addImportToCode(code: string, opts: { fileName: string; modelTit
     // Bisheriges Modell zum Teil machen
     const own = unique("modell", taken);
     const stmts = topLevelStatements(src).filter((s) => s.kind === "geometry");
-    if (!stmts.length) throw new Error("Im Code wurde kein Modell-Aufruf gefunden.");
+    if (!stmts.length) throw new Error(t("Im Code wurde kein Modell-Aufruf gefunden."));
     for (const s of [...stmts].reverse())
       src = `${src.slice(0, s.start)}if (part == "all" || part == "${own}") { ${src.slice(s.start, s.end)} }${src.slice(s.end)}`;
     const label = cleanLabel(opts.modelTitle) || "Modell";
@@ -428,6 +431,6 @@ export function addImportToCode(code: string, opts: { fileName: string; modelTit
 
 /** Titelvorschlag aus dem Dateinamen: „wand_halter-v2.3mf“ → „Wand halter v2“. */
 export const titleFromFile = (name: string) => {
-  const t = name.replace(/\.(stl|3mf)$/i, "").replace(/[_]+/g, " ").replace(/\s*-\s*/g, " ").replace(/\s+/g, " ").trim();
-  return (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 120) || "Importiertes Modell";
+  const title = name.replace(/\.(stl|3mf)$/i, "").replace(/[_]+/g, " ").replace(/\s*-\s*/g, " ").replace(/\s+/g, " ").trim();
+  return (title.charAt(0).toUpperCase() + title.slice(1)).slice(0, 120) || t("Importiertes Modell");
 };

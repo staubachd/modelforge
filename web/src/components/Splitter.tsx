@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../i18n";
 
 const KEY = "ai3d-left-width";
 /** Schmalste linke Spalte (Chat & Co.). */
@@ -46,8 +47,8 @@ export default function Splitter({ onChange }: Props) {
       className={`splitter ${drag ? "dragging" : ""}`}
       role="separator"
       aria-orientation="vertical"
-      aria-label="Breite der Spalten ändern"
-      title="Ziehen, um die Breite zu ändern · Doppelklick: Standardbreite"
+      aria-label={t("Breite der Spalten ändern")}
+      title={t("Ziehen, um die Breite zu ändern · Doppelklick: Standardbreite")}
       tabIndex={0}
       onPointerDown={(e) => {
         if (e.button !== 0) return;

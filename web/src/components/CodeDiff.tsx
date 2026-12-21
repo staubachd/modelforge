@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { diffLines, type DiffLine } from "../openscad/diff";
+import { t, tn } from "../i18n";
 
 /** Unveränderte Zeilen um eine Änderung herum, die sichtbar bleiben. */
 const CONTEXT = 3;
@@ -51,10 +52,10 @@ export default function CodeDiff({ oldTitle, oldCode, newTitle, newCode, close }
   return (
     <div className="modal-backdrop" onClick={close}>
       <div className="modal wide code-diff" onClick={(e) => e.stopPropagation()}>
-        <h3>Code-Vergleich</h3>
+        <h3>{t("Code-Vergleich")}</h3>
         <p className="muted small">
           <span className="diff-del-text">− {oldTitle}</span> → <span className="diff-add-text">+ {newTitle}</span> ·{" "}
-          {added || removed ? `${added} Zeilen neu, ${removed} entfernt` : "keine Unterschiede"}
+          {added || removed ? `${tn(added, "{n} Zeile neu", "{n} Zeilen neu")}, ${t("{n} entfernt", { n: removed })}` : t("keine Unterschiede")}
         </p>
         <div className="diff-body">
           {rows.map((r, k) =>
@@ -64,7 +65,7 @@ export default function CodeDiff({ oldTitle, oldCode, newTitle, newCode, close }
                 className="diff-gap"
                 onClick={() => setExpanded((s) => new Set([...s, ...Array.from({ length: r.count }, (_, n) => r.from + n)]))}
               >
-                … {r.count} unveränderte Zeilen anzeigen
+                {t("… {n} unveränderte Zeilen anzeigen", { n: r.count })}
               </button>
             ) : (
               <div key={k} className={`diff-line diff-${r.type}`}>
@@ -77,7 +78,7 @@ export default function CodeDiff({ oldTitle, oldCode, newTitle, newCode, close }
           )}
         </div>
         <div className="modal-actions">
-          <button onClick={close}>Schließen</button>
+          <button onClick={close}>{t("Schließen")}</button>
         </div>
       </div>
     </div>

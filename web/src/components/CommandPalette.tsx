@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, STATUS_LABELS, type ProjectSummary } from "../api";
+import { locale, t } from "../i18n";
 
 export interface Command {
   label: string;
@@ -14,7 +15,7 @@ interface Props {
   commands: Command[];
 }
 
-const norm = (s: string) => s.toLocaleLowerCase("de-DE");
+const norm = (s: string) => s.toLocaleLowerCase(locale());
 
 /** Strg+K: Modell öffnen oder Befehl ausführen – Tippen filtert, Pfeiltasten wählen, Enter führt aus. */
 export default function CommandPalette({ close, open, commands }: Props) {
@@ -26,12 +27,12 @@ export default function CommandPalette({ close, open, commands }: Props) {
   useEffect(() => void api.projects("", "").then(setProjects).catch(() => setProjects([])), []);
 
   const items = useMemo<Command[]>(() => {
-    const t = norm(q.trim());
+    const needle = norm(q.trim());
     const models = projects
-      .filter((p) => !t || norm(`${p.title} ${p.tags}`).includes(t))
-      .slice(0, t ? 12 : 6)
+      .filter((p) => !needle || norm(`${p.title} ${p.tags}`).includes(needle))
+      .slice(0, needle ? 12 : 6)
       .map((p) => ({ label: p.title, hint: STATUS_LABELS[p.status] ?? p.status, run: () => open(p.id) }));
-    const cmds = commands.filter((c) => !t || norm(c.label).includes(t));
+    const cmds = commands.filter((c) => !needle || norm(c.label).includes(needle));
     return [...models, ...cmds];
   }, [q, projects, commands, open]);
 
@@ -48,12 +49,12 @@ export default function CommandPalette({ close, open, commands }: Props) {
 
   return (
     <div className="modal-backdrop palette-backdrop" onClick={close}>
-      <div className="palette" role="dialog" aria-label="Modell öffnen oder Befehl ausführen" onClick={(e) => e.stopPropagation()}>
+      <div className="palette" role="dialog" aria-label={t("Modell öffnen oder Befehl ausführen")} onClick={(e) => e.stopPropagation()}>
         <input
           autoFocus
           value={q}
-          placeholder="Modell oder Befehl suchen …"
-          aria-label="Suchen"
+          placeholder={t("Modell oder Befehl suchen …")}
+          aria-label={t("Suchen")}
           aria-controls="palette-list"
           aria-activedescendant={items.length ? `palette-${active}` : undefined}
           onChange={(e) => setQ(e.target.value)}
@@ -67,7 +68,7 @@ export default function CommandPalette({ close, open, commands }: Props) {
           }}
         />
         <ul id="palette-list" role="listbox" ref={listRef}>
-          {items.length === 0 && <li className="palette-empty">Nichts gefunden.</li>}
+          {items.length === 0 && <li className="palette-empty">{t("Nichts gefunden.")}</li>}
           {items.map((c, i) => (
             <li
               key={`${c.label}-${i}`}

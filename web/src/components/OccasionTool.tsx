@@ -11,11 +11,12 @@ import { useToolModel } from "../tools/useToolModel";
 import MotifPicker from "./MotifPicker";
 import ParamPanel from "./ParamPanel";
 import ToolPage from "./ToolPage";
+import { t, tn } from "../i18n";
 
 /** Teile-Schalter legt das Werkzeug fest, das Motiv wird im Katalog gewählt. */
 const HIDDEN = new Set(["part", "motiv"]);
 
-const motifLabel = (c: string) => ALL_MOTIFS.find((m) => m.char === c)?.label ?? "Motiv";
+const motifLabel = (c: string) => ALL_MOTIFS.find((m) => m.char === c)?.label ?? t("Motiv");
 
 export default function OccasionTool({ buildVolume, open }: { buildVolume: [number, number, number]; open: (id: number) => void }) {
   const [extraFonts, setExtraFonts] = useState<string[]>([]);
@@ -78,7 +79,7 @@ export default function OccasionTool({ buildVolume, open }: { buildVolume: [numb
       if (s.linien) values.linien = s.linien;
       commit({ product, values, colors: { base: s.farbe_basis ?? cur.colors.base, motif: s.farbe_motiv ?? cur.colors.motif } });
       if (s.anlass && OCCASIONS[s.anlass]) setOccasion(s.anlass);
-      setReason(s.begruendung ?? "Einstellungen übernommen.");
+      setReason(s.begruendung ?? t("Einstellungen übernommen."));
     } catch (e: any) {
       alert(e.message);
     } finally {
@@ -96,45 +97,51 @@ export default function OccasionTool({ buildVolume, open }: { buildVolume: [numb
       model={m}
       buildVolume={buildVolume}
       title={title}
-      notReady="Bitte ein Motiv wählen."
+      notReady={t("Bitte ein Motiv wählen.")}
       open={open}
       saveInfo={() => ({
         title,
         briefing:
-          `${PRODUCTS[settings.product].label} mit dem Motiv ${motif} (${motifLabel(motif)})${text && settings.product !== "ausstecher" ? ` und dem Text „${text}“` : ""}. ` +
-          "Das Motiv ist ein einfarbiges Emoji der Schrift Noto Emoji: fill() ergibt die Silhouette, die Linien sind die Details. " +
-          "Erstellt mit dem Werkzeug „Anlass-Motive“.",
+          t(
+            "{product} mit dem Motiv {motif} ({motifName}){extra}. Das Motiv ist ein einfarbiges Emoji der Schrift Noto Emoji: fill() ergibt die Silhouette, die Linien sind die Details. Erstellt mit dem Werkzeug „Anlass-Motive“.",
+            {
+              product: PRODUCTS[settings.product].label,
+              motif,
+              motifName: motifLabel(motif),
+              extra: text && settings.product !== "ausstecher" ? t(" und dem Text „{text}“", { text }) : "",
+            },
+          ),
         note: "Erstellt mit dem Werkzeug „Anlass-Motive“",
       })}
       headNote={
         loose > 0 && (
-          <span className="chip foreign-chip foreign-note" title="Diese Teile hängen nicht am Rest und würden beim Druck abfallen.">
-            ⚠ {loose} lose{loose > 1 ? " Teile" : "s Teil"} – Rand erhöhen
+          <span className="chip foreign-chip foreign-note" title={t("Diese Teile hängen nicht am Rest und würden beim Druck abfallen.")}>
+            {tn(loose, "⚠ {n} loses Teil – Rand erhöhen", "⚠ {n} lose Teile – Rand erhöhen")}
           </span>
         )
       }
     >
       <section className="tool-section">
-        <h4>Mit Claude gestalten</h4>
+        <h4>{t("Mit Claude gestalten")}</h4>
         <textarea
           rows={3}
           value={wish}
           onChange={(e) => setWish(e.target.value)}
-          placeholder="z. B. Christbaumanhänger für Oma Gerda, rot und gold – oder: Tortenstecker zum 5. Geburtstag von Ben, Dino-Fan"
+          placeholder={t("z. B. Christbaumanhänger für Oma Gerda, rot und gold – oder: Tortenstecker zum 5. Geburtstag von Ben, Dino-Fan")}
           onKeyDown={(e) => e.key === "Enter" && (e.ctrlKey || e.metaKey) && (e.preventDefault(), void ask())}
         />
         <div className="tool-row">
           <button className="primary small-btn" disabled={asking || wish.trim().length < 3} onClick={() => void ask()}>
-            {asking ? "Claude überlegt …" : "Vorschlag holen"}
+            {asking ? t("Claude überlegt …") : t("Vorschlag holen")}
           </button>
           {asking && <div className="spinner" />}
-          <span className="muted small">wählt Produkt, Motiv, Text und Farben</span>
+          <span className="muted small">{t("wählt Produkt, Motiv, Text und Farben")}</span>
         </div>
         {reason && <p className="tool-reason">{reason}</p>}
       </section>
 
       <section className="tool-section">
-        <h4>Produkt</h4>
+        <h4>{t("Produkt")}</h4>
         <div className="seg">
           {(Object.entries(PRODUCTS) as [Product, (typeof PRODUCTS)[Product]][]).map(([key, p]) => (
             <button key={key} className={settings.product === key ? "active" : ""} onClick={() => setProduct(key)} title={p.hint}>
@@ -146,19 +153,19 @@ export default function OccasionTool({ buildVolume, open }: { buildVolume: [numb
       </section>
 
       <section className="tool-section">
-        <h4>Motiv</h4>
+        <h4>{t("Motiv")}</h4>
         <MotifPicker occasion={occasion} setOccasion={setOccasion} value={motif} onPick={(motiv) => setValues({ motiv })} />
       </section>
 
       <section className="tool-section">
-        <h4>Farben</h4>
+        <h4>{t("Farben")}</h4>
         <div className="tool-row wrap">
           {Object.entries(OCCASIONS).map(([key, o]) => (
             <button
               key={key}
               className={`pill-btn ${settings.colors.base === o.colors.base && settings.colors.motif === o.colors.motif ? "active" : ""}`}
               onClick={() => setColors({ ...o.colors })}
-              title={`Farben für ${o.label}`}
+              title={t("Farben für {label}", { label: o.label })}
             >
               <span className="swatch" style={{ background: o.colors.base }} />
               <span className="swatch" style={{ background: o.colors.motif }} />
@@ -169,11 +176,11 @@ export default function OccasionTool({ buildVolume, open }: { buildVolume: [numb
         <div className="tool-row">
           <label className="color-field">
             <input type="color" value={settings.colors.base} onChange={(e) => setColors({ ...settings.colors, base: e.target.value.toUpperCase() })} />
-            {settings.product === "ausstecher" ? "Ausstecher" : "Basis"}
+            {settings.product === "ausstecher" ? t("Ausstecher") : t("Basis")}
           </label>
           <label className="color-field">
             <input type="color" value={settings.colors.motif} onChange={(e) => setColors({ ...settings.colors, motif: e.target.value.toUpperCase() })} />
-            {settings.product === "ausstecher" ? "Stempel" : "Motivlinien"}
+            {settings.product === "ausstecher" ? t("Stempel") : t("Motivlinien")}
           </label>
         </div>
       </section>
@@ -188,7 +195,7 @@ export default function OccasionTool({ buildVolume, open }: { buildVolume: [numb
         onRedo={m.redo}
         canUndo={m.canUndo}
         canRedo={m.canRedo}
-        note="Motive aus der freien Schrift Noto Emoji – die Silhouette wird automatisch gefüllt, die Linien werden erhaben (zweifarbig) oder vertieft. „Als Modell speichern“ legt ein Projekt an, in dem Claude weiterbauen kann."
+        note={t("Motive aus der freien Schrift Noto Emoji – die Silhouette wird automatisch gefüllt, die Linien werden erhaben (zweifarbig) oder vertieft. „Als Modell speichern“ legt ein Projekt an, in dem Claude weiterbauen kann.")}
       />
     </ToolPage>
   );

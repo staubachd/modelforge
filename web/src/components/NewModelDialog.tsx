@@ -4,6 +4,7 @@ import { OCCASIONS } from "../tools/motifs";
 import { CONCEPT_START, startKey } from "./concept";
 import { isPhotoFile, readPhoto, suggestName } from "./RefUpload";
 import { isSvgFile, readSvg, type SvgRef } from "../tools/svg";
+import { t } from "../i18n";
 
 // „Neues Modell“: frei (Titel + Briefing wie bisher) oder geführt – Fragen zum Anklicken, aus denen ein gegliedertes
 // Briefing entsteht. Auf Wunsch startet Claude danach gleich mit Rückfragen und Entwürfen.
@@ -25,10 +26,10 @@ interface Attachment {
   note: string;
 }
 
-const USES = ["Aufhängen", "Hinstellen", "Verschenken", "Benutzen (Funktion)", "Fenster / Kühlschrank", "Torte / Blumentopf"];
-const SIZES = ["Klein (bis 5 cm)", "Mittel (5–12 cm)", "Groß (über 12 cm)"];
-const STYLES = ["Verspielt / kindlich", "Schlicht / modern", "Elegant", "Lustig", "Natürlich / rustikal", "Festlich"];
-const COLORS = ["Einfarbig", "2 Farben", "3–4 Farben (AMS)"];
+const USES = [t("Aufhängen"), t("Hinstellen"), t("Verschenken"), t("Benutzen (Funktion)"), t("Fenster / Kühlschrank"), t("Torte / Blumentopf")];
+const SIZES = [t("Klein (bis 5 cm)"), t("Mittel (5–12 cm)"), t("Groß (über 12 cm)")];
+const STYLES = [t("Verspielt / kindlich"), t("Schlicht / modern"), t("Elegant"), t("Lustig"), t("Natürlich / rustikal"), t("Festlich")];
+const COLORS = [t("Einfarbig"), t("2 Farben"), t("3–4 Farben (AMS)")];
 
 function Pills({ options, value, multi, onChange }: { options: string[]; value: string[]; multi?: boolean; onChange: (v: string[]) => void }) {
   return (
@@ -87,7 +88,7 @@ export default function NewModelDialog({ close, open }: { close: () => void; ope
 
   const addImages = async (files: File[]) => {
     const photos = files.filter((f) => isPhotoFile(f) || isSvgFile(f)).slice(0, Math.max(0, MAX_IMAGES - images.length));
-    if (files.length && !photos.length) return setError(`Nur Bilder (JPG, PNG, WebP, SVG) – höchstens ${MAX_IMAGES}.`);
+    if (files.length && !photos.length) return setError(t("Nur Bilder (JPG, PNG, WebP, SVG) – höchstens {MAX_IMAGES}.", { MAX_IMAGES }));
     setError("");
     for (const file of photos)
       try {
@@ -107,20 +108,20 @@ export default function NewModelDialog({ close, open }: { close: () => void; ope
 
   const guidedBriefing = () =>
     [
-      occasion && `Anlass: ${OCCASIONS[occasion]?.label ?? occasion}`,
-      what.trim() && `Was: ${what.trim()}`,
-      forWhom.trim() && `Für: ${forWhom.trim()}`,
-      uses.length && `Verwendung: ${uses.join(", ")}`,
-      size.length && `Größe: ${size[0]}`,
-      styles.length && `Stil: ${styles.join(", ")}`,
-      (colors.length || colorWish.trim()) && `Farben: ${[colors[0], colorWish.trim() && `Wunsch: ${colorWish.trim()}`].filter(Boolean).join(" – ")}`,
-      text.trim() && `Text auf dem Modell: „${text.trim()}“`,
-      notes.trim() && `Sonstiges: ${notes.trim()}`,
+      occasion && t("Anlass: {value}", { value: OCCASIONS[occasion]?.label ?? occasion }),
+      what.trim() && t("Was: {value}", { value: what.trim() }),
+      forWhom.trim() && t("Für: {value}", { value: forWhom.trim() }),
+      uses.length && t("Verwendung: {value}", { value: uses.join(", ") }),
+      size.length && t("Größe: {value}", { value: size[0] }),
+      styles.length && t("Stil: {value}", { value: styles.join(", ") }),
+      (colors.length || colorWish.trim()) && t("Farben: {value}", { value: [colors[0], colorWish.trim() && t("Wunsch: {value}", { value: colorWish.trim() })].filter(Boolean).join(" – ") }),
+      text.trim() && t("Text auf dem Modell: „{value}“", { value: text.trim() }),
+      notes.trim() && t("Sonstiges: {value}", { value: notes.trim() }),
     ]
       .filter(Boolean)
       .join("\n");
 
-  const finalTitle = title.trim() || (guided ? [what.trim(), forWhom.trim() && `für ${forWhom.trim()}`].filter(Boolean).join(" ") : "");
+  const finalTitle = title.trim() || (guided ? [what.trim(), forWhom.trim() && t("für {value}", { value: forWhom.trim() })].filter(Boolean).join(" ") : "");
   const canCreate = (guided ? !!(finalTitle && what.trim()) : !!title.trim()) && !missingOrigin;
   const dirty = !!(title.trim() || briefing.trim() || what.trim() || notes.trim() || images.length);
 
@@ -141,9 +142,9 @@ export default function NewModelDialog({ close, open }: { close: () => void; ope
               ? { name: `${img.name}.svg`, originalName: img.fileName, origin: img.origin, svg: img.svg.svg, stats: img.svg.stats, images: [img.svg.preview, img.svg.topView] }
               : { name: `${img.name}.jpg`, originalName: img.fileName, origin: img.origin, photo: img.jpeg, stats: null },
           );
-          lines.push(`- ${ref.name}${img.note.trim() ? ` – ${img.note.trim()}` : ""}${img.origin === "fremd" ? " (fremdes Design, nur privat)" : ""}`);
+          lines.push(`- ${ref.name}${img.note.trim() ? ` – ${img.note.trim()}` : ""}${img.origin === "fremd" ? t(" (fremdes Design, nur privat)") : ""}`);
         }
-        await api.updateProject(id, { briefing: `${text.trim()}${text.trim() ? "\n\n" : ""}Bilder (bitte mit show_reference ansehen):\n${lines.join("\n")}` });
+        await api.updateProject(id, { briefing: `${text.trim()}${text.trim() ? "\n\n" : ""}${t("Bilder (bitte mit show_reference ansehen):")}\n${lines.join("\n")}` });
       }
       if (guided && concept)
         try {
@@ -161,32 +162,32 @@ export default function NewModelDialog({ close, open }: { close: () => void; ope
   const imagesSection = (
     <div className="field">
       <span>
-        Bilder <span className="muted">(optional – Vorbild, Skizze, Einbauort; auch per Strg+V oder Hineinziehen)</span>
+        {t("Bilder")}{" "}<span className="muted">{t("(optional – Vorbild, Skizze, Einbauort; auch per Strg+V oder Hineinziehen)")}</span>
       </span>
       {images.map((img) => (
         <div key={img.key} className="nm-image">
           <img src={img.svg ? `data:image/png;base64,${img.svg.preview}` : `data:image/jpeg;base64,${img.jpeg}`} alt="" />
           <div className="nm-image-body">
-            <input value={img.note} onChange={(e) => updateImage(img.key, { note: e.target.value })} placeholder="Was zeigt das Bild? z. B. „So soll der Stil sein“" />
+            <input value={img.note} onChange={(e) => updateImage(img.key, { note: e.target.value })} placeholder={t("Was zeigt das Bild? z. B. „So soll der Stil sein“")} />
             <div className="tool-row wrap">
               <button
                 type="button"
                 className={`pill-btn ${img.origin === "eigen" ? "active" : ""}`}
-                title="Eigene Skizze, eigenes Teil, Gerät oder Einbauort, für den etwas Passendes gebaut werden soll"
+                title={t("Eigene Skizze, eigenes Teil, Gerät oder Einbauort, für den etwas Passendes gebaut werden soll")}
                 onClick={() => updateImage(img.key, { origin: "eigen" })}
               >
-                Eigenes / neutrales Motiv
+                {t("Eigenes / neutrales Motiv")}
               </button>
               <button
                 type="button"
                 className={`pill-btn ${img.origin === "fremd" ? "active" : ""}`}
-                title="Das Bild zeigt ein fremdes Produkt oder Modell – das Modell wird als „nur privat“ markiert"
+                title={t("Das Bild zeigt ein fremdes Produkt oder Modell – das Modell wird als „nur privat“ markiert")}
                 onClick={() => updateImage(img.key, { origin: "fremd" })}
               >
-                Fremdes Design – nur privat
+                {t("Fremdes Design – nur privat")}
               </button>
               <button type="button" className="link-btn" onClick={() => setImages((l) => l.filter((x) => x.key !== img.key))}>
-                Entfernen
+                {t("Entfernen")}
               </button>
             </div>
           </div>
@@ -205,10 +206,10 @@ export default function NewModelDialog({ close, open }: { close: () => void; ope
               void addImages(files);
             }}
           />
-          + Bild hinzufügen
+          {t("+ Bild hinzufügen")}
         </label>
       )}
-      {missingOrigin && <span className="small nm-warn">Bitte bei jedem Bild angeben, was es zeigt: eigenes Motiv oder fremdes Design.</span>}
+      {missingOrigin && <span className="small nm-warn">{t("Bitte bei jedem Bild angeben, was es zeigt: eigenes Motiv oder fremdes Design.")}</span>}
     </div>
   );
 
@@ -237,22 +238,22 @@ export default function NewModelDialog({ close, open }: { close: () => void; ope
           void addImages([...e.dataTransfer.files]);
         }}
       >
-        <h3>Neues Modell</h3>
+        <h3>{t("Neues Modell")}</h3>
         <div className="seg">
-          <button type="button" className={guided ? "active" : ""} onClick={() => setGuided(true)} title="Fragen zum Anklicken – gut für Deko, Geschenke und Anlässe">
-            Geführt
+          <button type="button" className={guided ? "active" : ""} onClick={() => setGuided(true)} title={t("Fragen zum Anklicken – gut für Deko, Geschenke und Anlässe")}>
+            {t("Geführt")}
           </button>
-          <button type="button" className={guided ? "" : "active"} onClick={() => setGuided(false)} title="Titel und Briefing selbst schreiben">
-            Frei
+          <button type="button" className={guided ? "" : "active"} onClick={() => setGuided(false)} title={t("Titel und Briefing selbst schreiben")}>
+            {t("Frei")}
           </button>
         </div>
 
         {guided ? (
           <div className="new-model-fields">
             <label>
-              Anlass
+              {t("Anlass")}
               <select value={occasion} onChange={(e) => setOccasion(e.target.value)}>
-                <option value="">Kein besonderer Anlass</option>
+                <option value="">{t("Kein besonderer Anlass")}</option>
                 {Object.entries(OCCASIONS).map(([k, o]) => (
                   <option key={k} value={k}>
                     {o.label}
@@ -261,61 +262,61 @@ export default function NewModelDialog({ close, open }: { close: () => void; ope
               </select>
             </label>
             <label>
-              Was soll es werden?
-              <input value={what} onChange={(e) => setWhat(e.target.value)} autoFocus placeholder="z. B. Osterhase zum Hinstellen, Geschenkanhänger, Kerzenhalter …" />
+              {t("Was soll es werden?")}
+              <input value={what} onChange={(e) => setWhat(e.target.value)} autoFocus placeholder={t("z. B. Osterhase zum Hinstellen, Geschenkanhänger, Kerzenhalter …")} />
             </label>
             <label>
-              Für wen? <span className="muted">(optional)</span>
-              <input value={forWhom} onChange={(e) => setForWhom(e.target.value)} placeholder="z. B. Emma, 5 Jahre – oder: Kunden im Hofladen" />
+              {t("Für wen?")}{" "}<span className="muted">{t("(optional)")}</span>
+              <input value={forWhom} onChange={(e) => setForWhom(e.target.value)} placeholder={t("z. B. Emma, 5 Jahre – oder: Kunden im Hofladen")} />
             </label>
             <div className="field">
-              <span>Verwendung</span>
+              <span>{t("Verwendung")}</span>
               <Pills options={USES} value={uses} multi onChange={setUses} />
             </div>
             <div className="field">
-              <span>Größe</span>
+              <span>{t("Größe")}</span>
               <Pills options={SIZES} value={size} onChange={setSize} />
             </div>
             <div className="field">
-              <span>Stil</span>
+              <span>{t("Stil")}</span>
               <Pills options={STYLES} value={styles} multi onChange={setStyles} />
             </div>
             <div className="field">
-              <span>Farben</span>
+              <span>{t("Farben")}</span>
               <Pills options={COLORS} value={colors} onChange={setColors} />
-              <input value={colorWish} onChange={(e) => setColorWish(e.target.value)} placeholder="Farbwünsche (optional), z. B. rosa und weiß" />
+              <input value={colorWish} onChange={(e) => setColorWish(e.target.value)} placeholder={t("Farbwünsche (optional), z. B. rosa und weiß")} />
             </div>
             <label>
-              Text auf dem Modell <span className="muted">(optional)</span>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="z. B. Name, Gruß oder Datum" />
+              {t("Text auf dem Modell")}{" "}<span className="muted">{t("(optional)")}</span>
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("z. B. Name, Gruß oder Datum")} />
             </label>
             <label>
-              Sonstiges <span className="muted">(optional)</span>
-              <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Besonderheiten, Vorbilder, was es nicht sein soll …" />
+              {t("Sonstiges")}{" "}<span className="muted">{t("(optional)")}</span>
+              <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Besonderheiten, Vorbilder, was es nicht sein soll …")} />
             </label>
             {imagesSection}
             <label>
-              Titel <span className="muted">(optional – sonst aus „Was“ und „Für wen“)</span>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={finalTitle || "z. B. Osterhase Emma"} />
+              {t("Titel")}{" "}<span className="muted">{t("(optional – sonst aus „Was“ und „Für wen“)")}</span>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={finalTitle || t("z. B. Osterhase Emma")} />
             </label>
             <label className="checkbox">
               <input type="checkbox" checked={concept} onChange={(e) => setConcept(e.target.checked)} />
-              Claude startet gleich: erst Rückfragen, dann 2–3 Entwürfe zur Auswahl
+              {t("Claude startet gleich: erst Rückfragen, dann 2–3 Entwürfe zur Auswahl")}
             </label>
           </div>
         ) : (
           <>
             <label>
-              Titel
-              <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus placeholder="z. B. Stifthalter Hexagon" />
+              {t("Titel")}
+              <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus placeholder={t("z. B. Stifthalter Hexagon")} />
             </label>
             <label>
-              Briefing <span className="muted">(optional, später änderbar)</span>
+              {t("Briefing")}{" "}<span className="muted">{t("(optional, später änderbar)")}</span>
               <textarea
                 rows={7}
                 value={briefing}
                 onChange={(e) => setBriefing(e.target.value)}
-                placeholder={"Zweck, Zielgruppe, ungefähre Maße, Material/Farben, Stil, Besonderheiten …\nz. B. Schreibtisch-Organizer für Stifte, ca. 80 mm hoch, modern-minimalistisch, PLA matt, zweifarbig möglich."}
+                placeholder={t("Zweck, Zielgruppe, ungefähre Maße, Material/Farben, Stil, Besonderheiten …\nz. B. Schreibtisch-Organizer für Stifte, ca. 80 mm hoch, modern-minimalistisch, PLA matt, zweifarbig möglich.")}
               />
             </label>
             {imagesSection}
@@ -324,10 +325,10 @@ export default function NewModelDialog({ close, open }: { close: () => void; ope
         {error && <div className="form-error">{error}</div>}
         <div className="modal-actions">
           <button type="button" onClick={close}>
-            Abbrechen
+            {t("Abbrechen")}
           </button>
           <button className="primary" disabled={!canCreate || busy}>
-            {busy ? "Lege an …" : guided && concept ? "Anlegen und starten" : "Anlegen"}
+            {busy ? t("Lege an …") : guided && concept ? t("Anlegen und starten") : t("Anlegen")}
           </button>
         </div>
       </form>

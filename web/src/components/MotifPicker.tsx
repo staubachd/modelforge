@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MOTIF_CSS_FONT } from "../tools/motifFont";
 import { cleanMotif, OCCASIONS } from "../tools/motifs";
+import { t } from "../i18n";
 
 /** Motivkatalog nach Anlass (Noto Emoji) mit Eingabe für ein anderes Emoji – Anlass-Motive. */
 export default function MotifPicker({
@@ -37,11 +38,11 @@ export default function MotifPicker({
         ))}
       </div>
       <label className="motif-custom">
-        <span className="muted small">Anderes Emoji</span>
+        <span className="muted small">{t("Anderes Emoji")}</span>
         <input
           type="text"
           value={custom}
-          placeholder="z. B. 🦒"
+          placeholder={t("z. B. {example}", { example: "🦒" })}
           onChange={(e) => setCustom(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && cleanMotif(custom) && onPick(cleanMotif(custom))}
           onBlur={() => cleanMotif(custom) && onPick(cleanMotif(custom))}

@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS, DEFAULT_VALUES, nameSignCode, PRESETS, type SignMode,
 import { useToolModel } from "../tools/useToolModel";
 import ParamPanel from "./ParamPanel";
 import ToolPage from "./ToolPage";
+import { t, tn } from "../i18n";
 
 /** Regler, die der Assistent selbst anbietet (Teile-Schalter) oder die in dieser Druckart nicht gelten. */
 const HIDDEN = new Set(["part"]);
@@ -81,7 +82,7 @@ export default function NameSignTool({ buildVolume, open }: { buildVolume: [numb
         mode: s.druckart ?? cur.mode,
         colors: { letter: s.farbe_buchstabe ?? p?.colors.letter ?? cur.colors.letter, name: s.farbe_name ?? p?.colors.name ?? cur.colors.name },
       });
-      setReason(s.begruendung ?? "Einstellungen übernommen.");
+      setReason(s.begruendung ?? t("Einstellungen übernommen."));
     } catch (e: any) {
       setReason(null);
       alert(e.message);
@@ -90,17 +91,22 @@ export default function NameSignTool({ buildVolume, open }: { buildVolume: [numb
     }
   };
 
-  const title = `Namensschild ${String(settings.values.name ?? "").trim() || "ohne Namen"}`;
+  const title = t("Namensschild {name}", { name: String(settings.values.name ?? "").trim() || t("ohne Namen") });
   const saveInfo = () => {
     const v = settings.values;
     return {
       title,
       briefing:
-        `Namensschild: großer Buchstabe „${v.buchstabe}“ (${v.schrift_buchstabe}) mit dem Namen „${v.name}“ (${v.schrift_name}). ` +
-        (settings.mode === "einleger"
-          ? "Der Name wird als separater Einleger gedruckt und in die Aussparung gesetzt."
-          : "Mehrfarbig in einem Stück: der Name ist die farbige Oberschicht.") +
-        " Erstellt mit dem Namensschild-Assistenten.",
+        t("Namensschild: großer Buchstabe „{letter}“ ({letterFont}) mit dem Namen „{name}“ ({nameFont}). {kind} Erstellt mit dem Namensschild-Assistenten.", {
+          letter: String(v.buchstabe),
+          letterFont: String(v.schrift_buchstabe),
+          name: String(v.name),
+          nameFont: String(v.schrift_name),
+          kind:
+            settings.mode === "einleger"
+              ? t("Der Name wird als separater Einleger gedruckt und in die Aussparung gesetzt.")
+              : t("Mehrfarbig in einem Stück: der Name ist die farbige Oberschicht."),
+        }),
       note: "Erstellt mit dem Namensschild-Assistenten",
     };
   };
@@ -110,38 +116,38 @@ export default function NameSignTool({ buildVolume, open }: { buildVolume: [numb
       model={m}
       buildVolume={buildVolume}
       title={title}
-      notReady="Bitte Buchstabe und Name eingeben."
+      notReady={t("Bitte Buchstabe und Name eingeben.")}
       open={open}
       saveInfo={saveInfo}
       headNote={
         loose > 0 && (
-          <span className="chip foreign-chip foreign-note" title="Diese Teile hängen nicht am Schild und würden beim Druck abfallen.">
-            ⚠ {loose} lose{loose > 1 ? " Teile" : "s Teil"} – „verbinden“ einschalten oder Kontur/Steg erhöhen
+          <span className="chip foreign-chip foreign-note" title={t("Diese Teile hängen nicht am Schild und würden beim Druck abfallen.")}>
+            {tn(loose, "⚠ {n} loses Teil – „verbinden“ einschalten oder Kontur/Steg erhöhen", "⚠ {n} lose Teile – „verbinden“ einschalten oder Kontur/Steg erhöhen")}
           </span>
         )
       }
     >
       <section className="tool-section">
-        <h4>Mit Claude gestalten</h4>
+        <h4>{t("Mit Claude gestalten")}</h4>
         <textarea
           rows={3}
           value={wish}
           onChange={(e) => setWish(e.target.value)}
-          placeholder="z. B. für Emmas Kinderzimmer, verspielt, rosa und weiß, ca. 15 cm hoch"
+          placeholder={t("z. B. für Emmas Kinderzimmer, verspielt, rosa und weiß, ca. 15 cm hoch")}
           onKeyDown={(e) => e.key === "Enter" && (e.ctrlKey || e.metaKey) && (e.preventDefault(), void ask())}
         />
         <div className="tool-row">
           <button className="primary small-btn" disabled={asking || wish.trim().length < 3} onClick={() => void ask()}>
-            {asking ? "Claude überlegt …" : "Vorschlag holen"}
+            {asking ? t("Claude überlegt …") : t("Vorschlag holen")}
           </button>
           {asking && <div className="spinner" />}
-          <span className="muted small">stellt Stil, Schriften, Farben und Maße ein</span>
+          <span className="muted small">{t("stellt Stil, Schriften, Farben und Maße ein")}</span>
         </div>
         {reason && <p className="tool-reason">{reason}</p>}
       </section>
 
       <section className="tool-section">
-        <h4>Stil</h4>
+        <h4>{t("Stil")}</h4>
         <div className="tool-row wrap">
           {Object.entries(PRESETS).map(([k, p]) => (
             <button key={k} className={`pill-btn ${preset === k ? "active" : ""}`} onClick={() => applyPreset(k)}>
@@ -154,12 +160,12 @@ export default function NameSignTool({ buildVolume, open }: { buildVolume: [numb
       </section>
 
       <section className="tool-section">
-        <h4>Druckart</h4>
+        <h4>{t("Druckart")}</h4>
         <div className="seg">
           {(
             [
-              ["mehrfarbig", "Mehrfarbig (AMS)", "Ein Stück – der Name ist die farbige Oberschicht"],
-              ["einleger", "Name als Einleger", "Zwei Teile – den Namen separat drucken und einsetzen"],
+              ["mehrfarbig", t("Mehrfarbig (AMS)"), t("Ein Stück – der Name ist die farbige Oberschicht")],
+              ["einleger", t("Name als Einleger"), t("Zwei Teile – den Namen separat drucken und einsetzen")],
             ] as [SignMode, string, string][]
           ).map(([mode, label, hint]) => (
             <button key={mode} className={settings.mode === mode ? "active" : ""} onClick={() => setMode(mode)} title={hint}>
@@ -170,11 +176,11 @@ export default function NameSignTool({ buildVolume, open }: { buildVolume: [numb
         <div className="tool-row">
           <label className="color-field">
             <input type="color" value={settings.colors.letter} onChange={(e) => setColor("letter", e.target.value)} />
-            Buchstabe
+            {t("Buchstabe")}
           </label>
           <label className="color-field">
             <input type="color" value={settings.colors.name} onChange={(e) => setColor("name", e.target.value)} />
-            Name
+            {t("Name")}
           </label>
         </div>
       </section>
@@ -189,7 +195,7 @@ export default function NameSignTool({ buildVolume, open }: { buildVolume: [numb
         onRedo={m.redo}
         canUndo={m.canUndo}
         canRedo={m.canRedo}
-        note="Alles rendert sofort im Browser. „Als Modell speichern“ legt ein Projekt an – dort kann Claude im Chat weiterbauen (z. B. Aufhängeloch, Herz statt i-Punkt)."
+        note={t("Alles rendert sofort im Browser. „Als Modell speichern“ legt ein Projekt an – dort kann Claude im Chat weiterbauen (z. B. Aufhängeloch, Herz statt i-Punkt).")}
       />
     </ToolPage>
   );

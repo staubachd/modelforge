@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { loadMotifFont, MOTIF_CSS_FONT } from "../tools/motifFont";
+import { t } from "../i18n";
 
 /** Übersicht der Werkzeuge – Generatoren, die ohne Claude-Auftrag ein fertiges Modell erzeugen. */
 export default function Tools() {
@@ -8,8 +9,8 @@ export default function Tools() {
     <div className="library">
       <div className="library-head">
         <div>
-          <h1>Werkzeuge</h1>
-          <p className="muted">Fertige Generatoren mit Reglern. Das Ergebnis lässt sich als Modell speichern und mit Claude weiterbauen.</p>
+          <h1>{t("Werkzeuge")}</h1>
+          <p className="muted">{t("Fertige Generatoren mit Reglern. Das Ergebnis lässt sich als Modell speichern und mit Claude weiterbauen.")}</p>
         </div>
       </div>
       <div className="cards">
@@ -19,8 +20,8 @@ export default function Tools() {
             <span className="tool-thumb-name">Emma</span>
           </div>
           <div className="card-body">
-            <div className="card-title">Namensschild</div>
-            <div className="card-tags">Großer Buchstabe mit Namen in Schreibschrift – mehrfarbig oder als Einleger, mit KI-Vorschlag.</div>
+            <div className="card-title">{t("Namensschild")}</div>
+            <div className="card-tags">{t("Großer Buchstabe mit Namen in Schreibschrift – mehrfarbig oder als Einleger, mit KI-Vorschlag.")}</div>
           </div>
         </a>
         <a className="card tool-card" href="#/werkzeuge/3d-name">
@@ -28,8 +29,8 @@ export default function Tools() {
             <span className="tool-thumb-3dname">Lilly</span>
           </div>
           <div className="card-body">
-            <div className="card-title">3D-Name</div>
-            <div className="card-tags">Erhabener Schriftzug auf einer Basis, die dem Umriss folgt – mit gerader Standfläche, zweifarbig.</div>
+            <div className="card-title">{t("3D-Name")}</div>
+            <div className="card-tags">{t("Erhabener Schriftzug auf einer Basis, die dem Umriss folgt – mit gerader Standfläche, zweifarbig.")}</div>
           </div>
         </a>
         <a className="card tool-card" href="#/werkzeuge/sortierschale">
@@ -41,8 +42,8 @@ export default function Tools() {
             </span>
           </div>
           <div className="card-body">
-            <div className="card-title">Sortierschale</div>
-            <div className="card-tags">Schubladeneinsatz mit Fächern nach Maß – abgerundete Innenkanten, große Schubladen werden automatisch geteilt.</div>
+            <div className="card-title">{t("Sortierschale")}</div>
+            <div className="card-tags">{t("Schubladeneinsatz mit Fächern nach Maß – abgerundete Innenkanten, große Schubladen werden automatisch geteilt.")}</div>
           </div>
         </a>
         <a className="card tool-card" href="#/werkzeuge/gridfinity">
@@ -54,8 +55,8 @@ export default function Tools() {
             </span>
           </div>
           <div className="card-body">
-            <div className="card-title">Gridfinity</div>
-            <div className="card-tags">Behälter und Grundplatten im 42-mm-Raster – mit Fächern, Stapelrand, Magneten; Platten passend zur Schublade.</div>
+            <div className="card-title">{t("Gridfinity")}</div>
+            <div className="card-tags">{t("Behälter und Grundplatten im 42-mm-Raster – mit Fächern, Stapelrand, Magneten; Platten passend zur Schublade.")}</div>
           </div>
         </a>
         <a className="card tool-card" href="#/werkzeuge/lithophan">
@@ -66,8 +67,8 @@ export default function Tools() {
             </span>
           </div>
           <div className="card-body">
-            <div className="card-title">Lithophan</div>
-            <div className="card-tags">Foto als Relief, das gegen das Licht leuchtet – flach mit Standfuß, gebogen oder als Lampenzylinder.</div>
+            <div className="card-title">{t("Lithophan")}</div>
+            <div className="card-tags">{t("Foto als Relief, das gegen das Licht leuchtet – flach mit Standfuß, gebogen oder als Lampenzylinder.")}</div>
           </div>
         </a>
         <a className="card tool-card" href="#/werkzeuge/anlass-motive">
@@ -79,8 +80,8 @@ export default function Tools() {
             </span>
           </div>
           <div className="card-body">
-            <div className="card-title">Anlass-Motive</div>
-            <div className="card-tags">Anhänger, Aufsteller, Tortenstecker und Ausstecher zu Weihnachten, Ostern, Geburtstag & Co. – Claude schlägt Motiv, Text und Farben vor.</div>
+            <div className="card-title">{t("Anlass-Motive")}</div>
+            <div className="card-tags">{t("Anhänger, Aufsteller, Tortenstecker und Ausstecher zu Weihnachten, Ostern, Geburtstag & Co. – Claude schlägt Motiv, Text und Farben vor.")}</div>
           </div>
         </a>
         <a className="card tool-card" href="#/werkzeuge/windlicht">
@@ -91,8 +92,8 @@ export default function Tools() {
             </span>
           </div>
           <div className="card-body">
-            <div className="card-title">Windlicht</div>
-            <div className="card-tags">Viereckiger Schirm für LED-Teelichter mit Steckzapfen fürs Gestell – alle Maße per Regler.</div>
+            <div className="card-title">{t("Windlicht")}</div>
+            <div className="card-tags">{t("Viereckiger Schirm für LED-Teelichter mit Steckzapfen fürs Gestell – alle Maße per Regler.")}</div>
           </div>
         </a>
         <a className="card tool-card" href="#/werkzeuge/leuchtschild">
@@ -100,8 +101,8 @@ export default function Tools() {
             <span className="tool-thumb-sign">Emma</span>
           </div>
           <div className="card-body">
-            <div className="card-title">Leuchtschild</div>
-            <div className="card-tags">Schriftzug als Leuchtkasten für einen LED-Streifen – Gehäuse nach Umriss oder als Rechteck, Schrift oder Fläche leuchtet.</div>
+            <div className="card-title">{t("Leuchtschild")}</div>
+            <div className="card-tags">{t("Schriftzug als Leuchtkasten für einen LED-Streifen – Gehäuse nach Umriss oder als Rechteck, Schrift oder Fläche leuchtet.")}</div>
           </div>
         </a>
         <a className="card tool-card" href="#/werkzeuge/text-illusion">
@@ -112,8 +113,8 @@ export default function Tools() {
             </span>
           </div>
           <div className="card-body">
-            <div className="card-title">Text-Illusion</div>
-            <div className="card-tags">Zwei Wörter in einem Schriftzug – von vorne liest man das eine, von der Seite das andere.</div>
+            <div className="card-title">{t("Text-Illusion")}</div>
+            <div className="card-tags">{t("Zwei Wörter in einem Schriftzug – von vorne liest man das eine, von der Seite das andere.")}</div>
           </div>
         </a>
         <a className="card tool-card" href="#/werkzeuge/spieleinsatz">
@@ -127,8 +128,8 @@ export default function Tools() {
             </span>
           </div>
           <div className="card-body">
-            <div className="card-title">Spieleinsatz</div>
-            <div className="card-tags">Fächer für Kartenstapel nach Kartengröße und -zahl, mit Griffmulden, Marker-Fächern und Deckel.</div>
+            <div className="card-title">{t("Spieleinsatz")}</div>
+            <div className="card-tags">{t("Fächer für Kartenstapel nach Kartengröße und -zahl, mit Griffmulden, Marker-Fächern und Deckel.")}</div>
           </div>
         </a>
       </div>

@@ -5,6 +5,7 @@ import { lintGutter, setDiagnostics, type Diagnostic as CmDiagnostic } from "@co
 import { keymap } from "@codemirror/view";
 import { useEffect, useMemo, useRef } from "react";
 import type { Diagnostic } from "../openscad/render";
+import { t, tn } from "../i18n";
 
 const words = (s: string) => Object.fromEntries(s.split(" ").map((w) => [w, true]));
 
@@ -71,11 +72,11 @@ export default function CodeEditor({ code, onChange, onRender, diagnostics = [] 
     <div className="code-editor">
       <div className="code-bar">
         <span className="muted small">
-          OpenSCAD · Strg+Enter rendert
-          {errors ? <span className="code-errors"> · {errors} Fehler</span> : null}
-          {warnings ? <span className="code-warnings"> · {warnings} Warnung{warnings > 1 ? "en" : ""}</span> : null}
+          {t("OpenSCAD · Strg+Enter rendert")}
+          {errors ? <span className="code-errors"> · {tn(errors, "1 Fehler", "{n} Fehler")}</span> : null}
+          {warnings ? <span className="code-warnings"> · {tn(warnings, "{n} Warnung", "{n} Warnungen")}</span> : null}
         </span>
-        <button onClick={onRender}>Rendern</button>
+        <button onClick={onRender}>{t("Rendern")}</button>
       </div>
       <CodeMirror
         value={code}

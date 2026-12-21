@@ -3,6 +3,7 @@
 // Erzeugt eine parametrische OpenSCAD-Datei (Customizer-Format) – nach „Als Modell speichern“ ein ganz normales Modell.
 import type { ParamValue } from "../openscad/params";
 import { TEXT_FONTS as BUNDLED_FONTS } from "../openscad/bundledFonts";
+import { t } from "../i18n";
 
 export interface SignColors {
   gehaeuse: string;
@@ -19,13 +20,13 @@ export type SignStyle = "leuchtschrift" | "schattenschrift";
 export type SignForm = "umriss" | "rechteck";
 
 export const STYLES: Record<SignStyle, { label: string; hint: string }> = {
-  leuchtschrift: { label: "Schrift leuchtet", hint: "Dunkle Front, die Buchstaben leuchten" },
-  schattenschrift: { label: "Fläche leuchtet", hint: "Leuchtende Front, die Buchstaben stehen dunkel davor" },
+  leuchtschrift: { label: t("Schrift leuchtet"), hint: t("Dunkle Front, die Buchstaben leuchten") },
+  schattenschrift: { label: t("Fläche leuchtet"), hint: t("Leuchtende Front, die Buchstaben stehen dunkel davor") },
 };
 
 export const FORMS: Record<SignForm, { label: string; hint: string }> = {
-  umriss: { label: "Umriss", hint: "Das Gehäuse folgt dem Umriss der Schrift" },
-  rechteck: { label: "Rechteck", hint: "Rechteckiger Kasten mit runden Ecken" },
+  umriss: { label: t("Umriss"), hint: t("Das Gehäuse folgt dem Umriss der Schrift") },
+  rechteck: { label: t("Rechteck"), hint: t("Rechteckiger Kasten mit runden Ecken") },
 };
 
 /** Schreibschriften zuerst – verbundene Buchstaben ergeben beim Umriss ein Gehäuse aus einem Stück. */
@@ -51,10 +52,10 @@ export const DEFAULT_VALUES: Record<string, ParamValue> = {
 };
 
 export const COLOR_PRESETS: Record<string, { label: string; colors: SignColors }> = {
-  schwarz: { label: "Schwarz", colors: { gehaeuse: "#1F1F1F", blende: "#1F1F1F", streuscheibe: "#FFFFFF" } },
-  weiss: { label: "Weißes Gehäuse", colors: { gehaeuse: "#F2F2F2", blende: "#1F1F1F", streuscheibe: "#FFFFFF" } },
-  blau: { label: "Blau", colors: { gehaeuse: "#1E3A8A", blende: "#1E3A8A", streuscheibe: "#FFFFFF" } },
-  rosa: { label: "Rosa", colors: { gehaeuse: "#F4A6C6", blende: "#D9467F", streuscheibe: "#FFFFFF" } },
+  schwarz: { label: t("Schwarz"), colors: { gehaeuse: "#1F1F1F", blende: "#1F1F1F", streuscheibe: "#FFFFFF" } },
+  weiss: { label: t("Weißes Gehäuse"), colors: { gehaeuse: "#F2F2F2", blende: "#1F1F1F", streuscheibe: "#FFFFFF" } },
+  blau: { label: t("Blau"), colors: { gehaeuse: "#1E3A8A", blende: "#1E3A8A", streuscheibe: "#FFFFFF" } },
+  rosa: { label: t("Rosa"), colors: { gehaeuse: "#F4A6C6", blende: "#D9467F", streuscheibe: "#FFFFFF" } },
 };
 
 export const DEFAULT_SETTINGS: SignSettings = {

@@ -24,6 +24,13 @@ const SCHEMA = [
     user_id INT NOT NULL,
     expires_at BIGINT NOT NULL
   ){ENGINE}`,
+  // Persönliche Einstellungen (Sprache), siehe settings.ts.
+  `CREATE TABLE IF NOT EXISTS user_settings (
+    user_id INT NOT NULL,
+    name VARCHAR(50) NOT NULL,
+    value VARCHAR(255) NOT NULL,
+    PRIMARY KEY (user_id, name)
+  ){ENGINE}`,
   `CREATE TABLE IF NOT EXISTS projects (
     id {ID},
     title VARCHAR(200) NOT NULL,

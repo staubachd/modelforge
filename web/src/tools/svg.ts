@@ -2,6 +2,7 @@
 // createImageBitmap kann SVG-Dateien nicht direkt dekodieren – sie werden über ein <img> auf ein Canvas gezeichnet.
 import { computeStats, renderModel, type ModelStats } from "../openscad/render";
 import { REF_VIEWS, snapshots } from "../openscad/snapshot";
+import { t } from "../i18n";
 
 export const MAX_SVG_MB = 10;
 
@@ -10,7 +11,7 @@ export const isSvgFile = (f: File) => f.type === "image/svg+xml" || /\.svg$/i.te
 function parseSvg(text: string) {
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   const root = doc.documentElement;
-  if (doc.querySelector("parsererror") || root.nodeName.toLowerCase() !== "svg") throw new Error("Das ist keine gültige SVG-Datei.");
+  if (doc.querySelector("parsererror") || root.nodeName.toLowerCase() !== "svg") throw new Error(t("Das ist keine gültige SVG-Datei."));
   return { doc, root };
 }
 
@@ -40,7 +41,7 @@ export async function svgBitmap(text: string, maxSide: number): Promise<ImageBit
     const img = new Image();
     img.src = url;
     await img.decode().catch(() => {
-      throw new Error("Der Browser kann diese SVG-Datei nicht darstellen.");
+      throw new Error(t("Der Browser kann diese SVG-Datei nicht darstellen."));
     });
     const canvas = document.createElement("canvas");
     canvas.width = w;
@@ -75,13 +76,13 @@ export interface SvgRef {
 
 /** SVG einlesen, prüfen und mit OpenSCAD vermessen. */
 export async function readSvg(file: File): Promise<SvgRef> {
-  if (file.size > MAX_SVG_MB * 1024 * 1024) throw new Error(`Die SVG-Datei ist größer als ${MAX_SVG_MB} MB.`);
+  if (file.size > MAX_SVG_MB * 1024 * 1024) throw new Error(t("Die SVG-Datei ist größer als {MAX_SVG_MB} MB.", { MAX_SVG_MB }));
   const svg = await file.text();
   const { doc } = parseSvg(svg);
   const warnings: string[] = [];
   if (doc.querySelector("text, tspan"))
-    warnings.push("Enthält Text – OpenSCAD übernimmt nur Formen. Text vorher in Pfade umwandeln (z. B. Inkscape: Pfad → Objekt in Pfad umwandeln).");
-  if (doc.querySelector("image")) warnings.push("Enthält eingebettete Rasterbilder – die übernimmt OpenSCAD nicht.");
+    warnings.push(t("Enthält Text – OpenSCAD übernimmt nur Formen. Text vorher in Pfade umwandeln (z. B. Inkscape: Pfad → Objekt in Pfad umwandeln)."));
+  if (doc.querySelector("image")) warnings.push(t("Enthält eingebettete Rasterbilder – die übernimmt OpenSCAD nicht."));
 
   const bmp = await svgBitmap(svg, 1024);
   const canvas = document.createElement("canvas");
@@ -102,8 +103,8 @@ export async function readSvg(file: File): Promise<SvgRef> {
   if (!r.ok || !r.parts.length)
     throw new Error(
       r.error === "Das Modell ist leer."
-        ? "OpenSCAD findet in der SVG-Datei keine Flächen (nur Text, Rasterbilder oder offene Linien ohne Füllung?)."
-        : `OpenSCAD kann die SVG-Datei nicht einlesen: ${r.error ?? "unbekannter Fehler"}`,
+        ? t("OpenSCAD findet in der SVG-Datei keine Flächen (nur Text, Rasterbilder oder offene Linien ohne Füllung?).")
+        : t("OpenSCAD kann die SVG-Datei nicht einlesen: {error}", { error: r.error ?? t("unbekannter Fehler") }),
     );
   const st = computeStats(r.parts.map((p) => p.geometry));
   const stats: ModelStats = { ...st, size: st.size.slice(0, 2), min: st.min.slice(0, 2), max: st.max.slice(0, 2), volume: 0, area: st.volume };

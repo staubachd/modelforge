@@ -3,6 +3,7 @@ import type { SaveInfo, ToolModel, ToolSettings } from "../tools/useToolModel";
 import Splitter, { loadLeftWidth } from "./Splitter";
 import Viewer from "./Viewer";
 import PrintCheck from "./PrintCheck";
+import { t } from "../i18n";
 
 interface Props<S extends ToolSettings> {
   model: ToolModel<S>;
@@ -32,28 +33,28 @@ export default function ToolPage<S extends ToolSettings>({ model, buildVolume, t
 
   return (
     <div className="project-page">
-      <section className="model-bar" aria-label="Werkzeug">
+      <section className="model-bar" aria-label={t("Werkzeug")}>
         <div className="model-title">
           <h1 className="tool-title">{title}</h1>
           <div className="model-meta">
-            <span>Rechnet im Browser, ohne Claude-Auftrag. Beim Speichern wird daraus ein normales Modell.</span>
+            <span>{t("Rechnet im Browser, ohne Claude-Auftrag. Beim Speichern wird daraus ein normales Modell.")}</span>
           </div>
         </div>
         <div className="model-actions">
-          <button disabled={!ready || exporting || !out} onClick={() => void model.exportFile("stl", title)} title="Alle Teile als eine STL">
-            STL
+          <button disabled={!ready || exporting || !out} onClick={() => void model.exportFile("stl", title)} title={t("Alle Teile als eine STL")}>
+            {t("STL")}
           </button>
-          <button disabled={!ready || exporting || !out} onClick={() => void model.exportFile("3mf", title)} title="3MF für Bambu Studio (Teile mit Farben)">
-            Export 3MF
+          <button disabled={!ready || exporting || !out} onClick={() => void model.exportFile("3mf", title)} title={t("3MF für Bambu Studio (Teile mit Farben)")}>
+            {t("Export 3MF")}
           </button>
-          <button className="primary" disabled={!ready || saving || !out} onClick={() => void save()} title="Als Projekt mit Versionen und Gespräch speichern">
-            {saving ? "Speichere …" : "Als Modell speichern"}
+          <button className="primary" disabled={!ready || saving || !out} onClick={() => void save()} title={t("Als Projekt mit Versionen und Gespräch speichern")}>
+            {saving ? t("Speichere …") : t("Als Modell speichern")}
           </button>
         </div>
       </section>
 
       <div className="project with-inspector" style={leftWidth ? ({ "--left-w": `${leftWidth}px` } as CSSProperties) : undefined}>
-        <aside className="left" aria-label="Einstellungen">
+        <aside className="left" aria-label={t("Einstellungen")}>
           <div className="tool-panel">{children}</div>
         </aside>
 
@@ -69,13 +70,13 @@ export default function ToolPage<S extends ToolSettings>({ model, buildVolume, t
           headNote={ready && headNote}
         />
 
-        <aside className="inspector" aria-label="Druckprüfung">
+        <aside className="inspector" aria-label={t("Druckprüfung")}>
           <section className="insp-section">
-            <h2>Druckprüfung</h2>
+            <h2>{t("Druckprüfung")}</h2>
             <PrintCheck parts={parts} stats={stats} buildVolume={buildVolume} error={ready ? model.error : null} />
           </section>
           <section className="insp-section">
-            <p>Nach dem Speichern kannst du das Modell im Gespräch mit Claude weiterbauen, zum Beispiel mit einer Beschriftung.</p>
+            <p>{t("Nach dem Speichern kannst du das Modell im Gespräch mit Claude weiterbauen, zum Beispiel mit einer Beschriftung.")}</p>
           </section>
         </aside>
       </div>

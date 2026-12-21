@@ -9,6 +9,7 @@ import { db } from "./db.js";
 import { addMessage, createVersion, getProject, type PartInput } from "./projects.js";
 import { systemPrompt } from "./prompt.js";
 import { fontSpec, listFonts } from "./fonts.js";
+import type { Lang } from "./settings.js";
 import { emptyUsage, recordJob, recordRateLimit, trackStreamEvent } from "./usage.js";
 import { isPhoto, isVector, projectRefs, readRefImages, REF_IMAGE_VIEWS, type RefRow } from "./refs.js";
 
@@ -407,7 +408,7 @@ async function presentDrafts(projectId: number, entwuerfe: z.infer<typeof Draft>
 }
 
 /** `job` ist bereits in `hub.job` eingetragen (siehe Chat-Route) und wird am Ende in jedem Fall freigegeben. */
-async function runJob(projectId: number, job: Job, userId: number, message: string, currentCode?: string) {
+async function runJob(projectId: number, job: Job, userId: number, lang: Lang, message: string, currentCode?: string) {
   const h = hub(projectId);
   const usage = emptyUsage();
   const startedAt = Date.now();
@@ -468,7 +469,7 @@ async function runJob(projectId: number, job: Job, userId: number, message: stri
     const q = query({
       prompt,
       options: {
-        systemPrompt: systemPrompt(fonts),
+        systemPrompt: systemPrompt(fonts, lang),
         model: config.claudeModel,
         tools: [],
         mcpServers: { cad },
@@ -628,7 +629,7 @@ export function registerAgentRoutes(app: FastifyInstance) {
         h.job = undefined;
         throw e;
       }
-      void runJob(projectId, job, req.user!.id, message, req.body.currentCode).catch((e) => {
+      void runJob(projectId, job, req.user!.id, req.user!.lang, message, req.body.currentCode).catch((e) => {
         console.error("Claude-Job fehlgeschlagen:", e);
         if (h.job === job) h.job = undefined;
       });

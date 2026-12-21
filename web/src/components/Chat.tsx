@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { Message } from "../api";
 import { DraftsCard, QuestionCard } from "./ConceptCards";
 import { CONCEPT_START } from "./concept";
+import { rich, t, tx } from "../i18n";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const LINK = 'target="_blank" rel="noopener noreferrer"';
@@ -129,15 +130,16 @@ export default function Chat({
       >
         {noConversation && !running && (
           <div className="chat-hint">
-            Beschreibe das Modell – z. B. <em>„Sechseckiger Stifthalter, 80 mm hoch, 2 mm Wand, unten 3 mm Boden, oben leicht
-            abgeschrägt.“</em> Claude baut es in OpenSCAD, prüft das Ergebnis und du siehst jede Fassung rechts.
+            {rich(
+              "Beschreibe das Modell – z. B. <em>„Sechseckiger Stifthalter, 80 mm hoch, 2 mm Wand, unten 3 mm Boden, oben leicht abgeschrägt.“</em> Claude baut es in OpenSCAD, prüft das Ergebnis und du siehst jede Fassung rechts.",
+            )}
             {briefing?.trim() && (
               <div className="chat-start">
                 <button className="claude small-btn" onClick={() => void onSend(CONCEPT_START)}>
-                  Mit Rückfragen und Entwürfen starten
+                  {t("Mit Rückfragen und Entwürfen starten")}
                 </button>
-                <button className="small-btn" onClick={() => void onSend("Bitte baue das Modell laut Briefing – ohne Rückfragen, triff sinnvolle Annahmen.")}>
-                  Direkt nach Briefing bauen
+                <button className="small-btn" onClick={() => void onSend(t("Bitte baue das Modell laut Briefing – ohne Rückfragen, triff sinnvolle Annahmen."))}>
+                  {t("Direkt nach Briefing bauen")}
                 </button>
               </div>
             )}
@@ -158,7 +160,7 @@ export default function Chat({
             />
           ) : m.role === "usage" ? (
             <div key={m.id} className="msg-usage">
-              {m.content}
+              {tx(m.content)}
             </div>
           ) : m.role === "event" ? (
             <div
@@ -166,11 +168,11 @@ export default function Chat({
               className={`msg-event ${m.error || /fehl|Fehler|abgebrochen/i.test(m.content) ? "error" : ""} ${m.versionId ? "link" : ""}`}
               onClick={() => m.versionId && onShowVersion(m.versionId)}
             >
-              {m.content}
+              {tx(m.content)}
             </div>
           ) : (
             <div key={m.id} className={`msg msg-${m.role}`}>
-              <div className="msg-who">{m.role === "user" ? m.userName ?? "Du" : "Claude"}</div>
+              <div className="msg-who">{m.role === "user" ? m.userName ?? t("Du") : "Claude"}</div>
               {m.role === "assistant" ? (
                 <div className="msg-text" dangerouslySetInnerHTML={renderMarkdown(m.content)} />
               ) : (
@@ -187,9 +189,9 @@ export default function Chat({
         )}
         {running && (
           <div className="chat-status">
-            <div className="spinner" /> {status ?? "Claude arbeitet …"}
+            <div className="spinner" /> {tx(status) ?? t("Claude arbeitet …")}
             <button className="link-btn" onClick={onAbort}>
-              Abbrechen
+              {t("Abbrechen")}
             </button>
           </div>
         )}
@@ -202,21 +204,21 @@ export default function Chat({
               className="pill-btn"
               disabled={running}
               onClick={onNewSession}
-              title="Claude vergisst den bisherigen Verlauf – schneller und sparsamer bei langen Gesprächen. Der Chat bleibt sichtbar."
+              title={t("Claude vergisst den bisherigen Verlauf – schneller und sparsamer bei langen Gesprächen. Der Chat bleibt sichtbar.")}
             >
-              Neues Gespräch
+              {t("Neues Gespräch")}
             </button>
           </div>
         )}
         <div className="chat-input">
           <label htmlFor="chat-text" className="sr-only">
-            Nachricht an Claude
+            {t("Nachricht an Claude")}
           </label>
           <textarea
             id="chat-text"
             rows={3}
             value={text}
-            placeholder={running ? "Claude arbeitet gerade …" : "Was soll Claude bauen oder ändern?"}
+            placeholder={running ? t("Claude arbeitet gerade …") : t("Was soll Claude bauen oder ändern?")}
             onChange={(e) => setText(e.target.value)}
             onPaste={(e) => {
               // Bild aus der Zwischenablage (z. B. Screenshot) → Upload-Dialog
@@ -236,8 +238,8 @@ export default function Chat({
             <button
               className="icon-btn"
               onClick={() => fileRef.current?.click()}
-              aria-label="Foto, SVG oder STL anhängen"
-              title="Foto, SVG oder STL/3MF anhängen – Bilder auch per Strg+V ins Textfeld"
+              aria-label={t("Foto, SVG oder STL anhängen")}
+              title={t("Foto, SVG oder STL/3MF anhängen – Bilder auch per Strg+V ins Textfeld")}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7" />
@@ -254,9 +256,9 @@ export default function Chat({
                 if (f) onAttach(f);
               }}
             />
-            <span className="chat-key-hint">Strg+Enter</span>
-            <button className="claude" disabled={running || !text.trim()} onClick={() => void send()} title="Senden (Strg+Enter)">
-              An Claude senden
+            <span className="chat-key-hint">{t("Strg+Enter")}</span>
+            <button className="claude" disabled={running || !text.trim()} onClick={() => void send()} title={t("Senden (Strg+Enter)")}>
+              {t("An Claude senden")}
             </button>
           </div>
         </div>

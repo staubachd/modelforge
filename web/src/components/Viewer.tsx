@@ -9,6 +9,7 @@ import { edgesFor } from "../openscad/edges";
 import { grams, INFILL } from "../openscad/printcheck";
 import type { ParamValue } from "../openscad/params";
 import type { ParamEffect } from "../openscad/paramProbe";
+import { rich, t, tn, tx } from "../i18n";
 
 /** Ein Regler mit seiner Nummer (gleich wie im Regler-Bereich) und – sobald ausgewertet – seiner Wirkung. */
 export interface ParamMark {
@@ -60,10 +61,10 @@ interface Props {
 
 /** Blickrichtungen der Ansichts-Knöpfe (vom Modell zur Kamera). Oben minimal gekippt, sonst kippt OrbitControls. */
 const VIEWS = {
-  iso: { label: "Iso", title: "Schrägansicht (Ansicht zurücksetzen)", dir: [0.75, -1.15, 0.85] },
-  top: { label: "Oben", title: "Draufsicht", dir: [0, -0.001, 1] },
-  front: { label: "Vorne", title: "Vorderansicht (von −Y)", dir: [0, -1, 0] },
-  right: { label: "Rechts", title: "Seitenansicht von rechts (+X)", dir: [1, 0, 0] },
+  iso: { label: "Iso", title: t("Schrägansicht (Ansicht zurücksetzen)"), dir: [0.75, -1.15, 0.85] },
+  top: { label: t("Oben"), title: t("Draufsicht"), dir: [0, -0.001, 1] },
+  front: { label: t("Vorne"), title: t("Vorderansicht (von −Y)"), dir: [0, -1, 0] },
+  right: { label: t("Rechts"), title: t("Seitenansicht von rechts (+X)"), dir: [1, 0, 0] },
 } as const;
 type ViewName = keyof typeof VIEWS;
 
@@ -304,30 +305,29 @@ function ParamMarkers({ map }: { map: ParamMapProps }) {
 }
 
 export const fmtParam = (v: ParamValue | undefined) =>
-  v === undefined ? "" : typeof v === "boolean" ? (v ? "an" : "aus") : typeof v === "number" ? String(v).replace(".", ",") : `„${v}“`;
+  v === undefined ? "" : typeof v === "boolean" ? (v ? t("an") : t("aus")) : typeof v === "number" ? String(v).replace(".", ",") : `„${v}“`;
 
 function ParamNote({ map }: { map: ParamMapProps }) {
   const m = map.marks.find((x) => x.name === map.active);
   if (m) {
     const e = m.effect;
-    if (!e) return <span className="tb-note"><b className="pm-nr">{m.nr}</b> {m.label}: wird noch ausgewertet …</span>;
-    if (e.status === "none") return <span className="tb-note"><b className="pm-nr">{m.nr}</b> {m.label}: keine sichtbare Wirkung am Modell</span>;
-    if (e.status === "error") return <span className="tb-note"><b className="pm-nr">{m.nr}</b> {m.label}: Probewert ließ sich nicht rendern</span>;
+    if (!e) return <span className="tb-note"><b className="pm-nr">{m.nr}</b>{" "}{t("{label}: wird noch ausgewertet …", { label: tx(m.label) })}</span>;
+    if (e.status === "none") return <span className="tb-note"><b className="pm-nr">{m.nr}</b>{" "}{t("{label}: keine sichtbare Wirkung am Modell", { label: tx(m.label) })}</span>;
+    if (e.status === "error") return <span className="tb-note"><b className="pm-nr">{m.nr}</b>{" "}{t("{label}: Probewert ließ sich nicht rendern", { label: tx(m.label) })}</span>;
     const size = e.sizeDelta
       .map((d, i) => (Math.abs(d) >= 0.05 ? `${AXES[i]} ${d > 0 ? "+" : "−"}${num(Math.abs(d))}` : ""))
       .filter(Boolean)
       .join(", ");
     return (
       <span className="tb-note">
-        <b className="pm-nr">{m.nr}</b> {m.label}: <span className="pm-yellow">gelb</span> ändert sich
-        {e.added ? (
-          <>
-            , <span className="pm-orange">orange</span> = mit {fmtParam(e.to)} statt {fmtParam(e.from)}
-          </>
-        ) : (
-          ` (mit ${fmtParam(e.to)} statt ${fmtParam(e.from)})`
-        )}
-        {size ? ` · Außenmaß ${size} mm` : e.share > 0.9 ? " · fast das ganze Modell" : ""}
+        <b className="pm-nr">{m.nr}</b> {tx(m.label)}:{" "}
+        {rich(e.added ? "{yellow} ändert sich, {orange} = mit {to} statt {from}" : "{yellow} ändert sich (mit {to} statt {from})", {
+          yellow: <span className="pm-yellow">{t("gelb")}</span>,
+          orange: <span className="pm-orange">{t("orange")}</span>,
+          to: fmtParam(e.to),
+          from: fmtParam(e.from),
+        })}
+        {size ? ` · ${t("Außenmaß {size} mm", { size })}` : e.share > 0.9 ? ` · ${t("fast das ganze Modell")}` : ""}
       </span>
     );
   }
@@ -335,11 +335,11 @@ function ParamNote({ map }: { map: ParamMapProps }) {
   return (
     <span className="tb-note">
       {map.failed
-        ? "Regler ließen sich nicht auswerten – rendert das Modell fehlerfrei?"
+        ? t("Regler ließen sich nicht auswerten – rendert das Modell fehlerfrei?")
         : map.progress
-          ? `Regler werden ausgewertet … ${map.progress.done}/${map.progress.total}`
-          : "Nummer anklicken oder Regler überfahren – gelb zeigt, was sich ändert"}
-      {silent > 0 && !map.progress ? ` · ${silent} ohne sichtbare Wirkung` : ""}
+          ? t("Regler werden ausgewertet … {progress}", { progress: `${map.progress.done}/${map.progress.total}` })
+          : t("Nummer anklicken oder Regler überfahren – gelb zeigt, was sich ändert")}
+      {silent > 0 && !map.progress ? ` · ${t("{n} ohne sichtbare Wirkung", { n: silent })}` : ""}
     </span>
   );
 }
@@ -465,7 +465,7 @@ export default function Viewer({
   parts,
   stats,
   ghost,
-  ghostLabel = "Referenz",
+  ghostLabel = t("Referenz"),
   ghostVisible = true,
   onGhostVisible,
   buildVolume,
@@ -549,26 +549,26 @@ export default function Viewer({
           {/* Bei einer Fehlermeldung die Maße des letzten gelungenen Renders ausblenden */}
           {stats && !(error && !busy) && (
             <span className={`stage-dims ${tooBig ? "warn" : ""}`}>
-              <strong title={`ca. ${Math.round(grams(stats))} g PLA (Schätzung: ${stats.area != null ? `2 Wände, ${INFILL * 100} % Füllung` : "massiv"})`}>
-                {objects ? `${objects.length} Druckobjekte` : `${dims(stats.size)} mm`}
+              <strong title={t("ca. {g} g PLA (Schätzung: {basis})", { g: Math.round(grams(stats)), basis: stats.area != null ? t("2 Wände, {infill} % Füllung", { infill: INFILL * 100 }) : t("massiv") })}>
+                {objects ? tn(objects.length, "{n} Druckobjekt", "{n} Druckobjekte") : `${dims(stats.size)} mm`}
               </strong>
               {objects?.map((o) => (
                 <span key={o.name} className={oversized.includes(o) ? "warn" : ""}>
-                  {o.label} {dims(o.size)}
-                  {plates > 1 ? `, Platte ${o.plate}` : ""}
+                  {tx(o.label)} {dims(o.size)}
+                  {plates > 1 ? t(", Platte {nr}", { nr: o.plate }) : ""}
                 </span>
               ))}
-              {plates > 1 && <span className="faint">Vorschau – in Bambu Studio mit „Anordnen“ (A) verteilen</span>}
+              {plates > 1 && <span className="faint">{t("Vorschau – in Bambu Studio mit „Anordnen“ (A) verteilen")}</span>}
               {!objects && (stats.bodies ?? 1) > 1 && (
-                <span className="faint" title="Eigene Teile? Claude bitten, sie als Druckobjekte anzulegen">
-                  {stats.bodies} getrennte Körper in einem Objekt
+                <span className="faint" title={t("Eigene Teile? Claude bitten, sie als Druckobjekte anzulegen")}>
+                  {t("{n} getrennte Körper in einem Objekt", { n: stats.bodies })}
                 </span>
               )}
               {parts.length > 1 && (
                 <span className="legend">
                   {parts.map((p) => (
                     <i key={p.name}>
-                      <b style={{ background: p.color }} /> {p.label}
+                      <b style={{ background: p.color }} /> {tx(p.label)}
                     </i>
                   ))}
                 </span>
@@ -582,7 +582,7 @@ export default function Viewer({
           )}
           {headNote}
         </div>
-        <div className="view-toolbar" role="toolbar" aria-label="Ansicht">
+        <div className="view-toolbar" role="toolbar" aria-label={t("Ansicht")}>
           {(Object.keys(VIEWS) as ViewName[]).map((v) => (
             <button
               key={v}
@@ -594,17 +594,17 @@ export default function Viewer({
             </button>
           ))}
           <span className="vt-sep" aria-hidden="true" />
-          <button className={edges ? "on" : ""} aria-pressed={edges} aria-label="Kantenlinien" title="Kantenlinien" onClick={() => setEdges(!edges)}>
+          <button className={edges ? "on" : ""} aria-pressed={edges} aria-label={t("Kantenlinien")} title={t("Kantenlinien")} onClick={() => setEdges(!edges)}>
             <Icon name="edges" />
           </button>
-          <button className={wireframe ? "on" : ""} aria-pressed={wireframe} aria-label="Drahtgitter" title="Drahtgitter" onClick={() => setWireframe(!wireframe)}>
+          <button className={wireframe ? "on" : ""} aria-pressed={wireframe} aria-label={t("Drahtgitter")} title={t("Drahtgitter")} onClick={() => setWireframe(!wireframe)}>
             <Icon name="wire" />
           </button>
           <button
             className={overhang ? "on danger" : ""}
             aria-pressed={overhang}
-            aria-label="Überhänge markieren"
-            title="Überhänge steiler als 45° rot markieren"
+            aria-label={t("Überhänge markieren")}
+            title={t("Überhänge steiler als 45° rot markieren")}
             onClick={() => setOverhang(!overhang)}
           >
             <Icon name="overhang" />
@@ -612,31 +612,31 @@ export default function Viewer({
           <button
             className={section ? "on" : ""}
             aria-pressed={!!section}
-            aria-label="Schnittansicht"
+            aria-label={t("Schnittansicht")}
             disabled={!hasModel}
             onClick={() => (section ? setSection(null) : startSection(2))}
-            title="Schnittansicht – Wandstärken und Innenleben prüfen"
+            title={t("Schnittansicht – Wandstärken und Innenleben prüfen")}
           >
             <Icon name="section" />
           </button>
           <button
             className={measuring ? "on" : ""}
             aria-pressed={measuring}
-            aria-label="Messen"
+            aria-label={t("Messen")}
             disabled={!hasModel}
             onClick={() => {
               setMeasuring(!measuring);
               setPoints([]);
             }}
-            title="Abstand messen: zwei Punkte auf dem Modell anklicken (Esc beendet)"
+            title={t("Abstand messen: zwei Punkte auf dem Modell anklicken (Esc beendet)")}
           >
             <Icon name="measure" />
           </button>
           <button
             className={plateMode === "solid" ? "on" : plateMode === "glass" ? "half" : ""}
-            aria-label={`Druckbett: ${plateMode === "solid" ? "an" : plateMode === "glass" ? "durchsichtig" : "aus"}`}
+            aria-label={t("Druckbett: {state}", { state: plateMode === "solid" ? t("an") : plateMode === "glass" ? t("durchsichtig") : t("aus") })}
             onClick={() => setPlateMode((m) => (m === "solid" ? "glass" : m === "glass" ? "off" : "solid"))}
-            title="Druckbett: an → durchsichtig (von unten durch die Platte schauen) → aus. Von unten wird es automatisch durchsichtig."
+            title={t("Druckbett: an → durchsichtig (von unten durch die Platte schauen) → aus. Von unten wird es automatisch durchsichtig.")}
           >
             <Icon name="plate" />
           </button>
@@ -644,10 +644,10 @@ export default function Viewer({
             <button
               className={pmOn ? "on pm-on" : ""}
               aria-pressed={pmOn}
-              aria-label="Regler im Modell zeigen"
+              aria-label={t("Regler im Modell zeigen")}
               disabled={!hasModel}
               onClick={() => paramMap.onToggle(!paramMap.on)}
-              title="Regler im Modell zeigen: welcher Regler welche Stelle verändert"
+              title={t("Regler im Modell zeigen: welcher Regler welche Stelle verändert")}
             >
               <Icon name="params" />
             </button>
@@ -656,9 +656,9 @@ export default function Viewer({
             <button
               className={ghostVisible ? "on ghost-on" : ""}
               aria-pressed={ghostVisible}
-              aria-label={`${ghostLabel} einblenden`}
+              aria-label={t("{ghostLabel} orange einblenden", { ghostLabel })}
               onClick={() => onGhostVisible?.(!ghostVisible)}
-              title={`${ghostLabel} orange einblenden`}
+              title={t("{ghostLabel} orange einblenden", { ghostLabel })}
             >
               <Icon name="ghost" />
             </button>
@@ -670,7 +670,7 @@ export default function Viewer({
         <div className="stage-sub">
           {section && stats && (
             <div className="tb-panel">
-              <span>Schnitt</span>
+              <span>{t("Schnitt")}</span>
               {AXES.map((a, i) => (
                 <button key={a} className={section.axis === i ? "active" : ""} onClick={() => startSection(i as Axis)}>
                   {a}
@@ -678,7 +678,7 @@ export default function Viewer({
               ))}
               <input
                 type="range"
-                aria-label="Lage der Schnittebene"
+                aria-label={t("Lage der Schnittebene")}
                 min={stats.min[section.axis]}
                 max={stats.max[section.axis]}
                 step={Math.max(stats.size[section.axis] / 400, 0.01)}
@@ -688,13 +688,13 @@ export default function Viewer({
               <span className="tb-value">{num(section.pos)} mm</span>
             </div>
           )}
-          {measuring && <span className="tb-note">{points.length < 2 ? `Punkt ${points.length + 1} anklicken …` : "Klicken für neue Messung, Esc beendet"}</span>}
-          {ghost && ghostVisible && <span className="tb-note ghost">{ghostLabel} eingeblendet (orange)</span>}
-          {overhang && <span className="tb-note overhang">Rot: Überhang über 45° (braucht ggf. Stützen)</span>}
+          {measuring && <span className="tb-note">{points.length < 2 ? t("Punkt {nr} anklicken …", { nr: points.length + 1 }) : t("Klicken für neue Messung, Esc beendet")}</span>}
+          {ghost && ghostVisible && <span className="tb-note ghost">{t("{ghostLabel} eingeblendet (orange)", { ghostLabel })}</span>}
+          {overhang && <span className="tb-note overhang">{t("Rot: Überhang über 45° (braucht ggf. Stützen)")}</span>}
           {pmOn && <ParamNote map={paramMap!} />}
         </div>
       )}
-      {error && !busy && <div className="viewer-error">{error}</div>}
+      {error && !busy && <div className="viewer-error">{tx(error)}</div>}
 
       <div className="stage-view">
         <div className="stage-canvas">
@@ -759,15 +759,15 @@ export default function Viewer({
           <div className="viewer-pending">
             {pending.thumbnail && <img src={pending.thumbnail} alt="" onError={(e) => (e.currentTarget.style.display = "none")} />}
             <button className="primary" onClick={pending.onRender}>
-              Rendern
+              {t("Rendern")}
             </button>
           </div>
         )}
         {!parts.length && !ghost && !busy && !error && !pending && (
           <div className="viewer-empty">
-            Noch kein Modell
+            {t("Noch kein Modell")}
             <br />
-            beschreibe links, was entstehen soll
+            {t("beschreibe links, was entstehen soll")}
           </div>
         )}
       </div>

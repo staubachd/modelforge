@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { api, type StorageKind, type StorageOverview } from "../api";
+import { locale, rich, t, tn } from "../i18n";
 
 export const fmtBytes = (n: number) => {
   if (n < 1024) return `${n} B`;
@@ -7,21 +8,21 @@ export const fmtBytes = (n: number) => {
   let v = n / 1024;
   let i = 0;
   while (v >= 1024 && i < units.length - 1) (v /= 1024), i++;
-  return `${v.toLocaleString("de-DE", { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
+  return `${v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
 };
 
 const sizeOrDash = (n: number) => (n ? fmtBytes(n) : "–");
 
 const fmtDateTime = (ms: number) =>
-  new Date(ms).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+  new Date(ms).toLocaleString(locale(), { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 const KINDS:{ key: StorageKind; label: string }[] = [
-  { key: "stl", label: "STL-Modelle" },
-  { key: "3mf", label: "3MF-Exporte" },
-  { key: "png", label: "Vorschaubilder" },
-  { key: "scad", label: "OpenSCAD-Code" },
-  { key: "refs", label: "Referenzen" },
-  { key: "other", label: "Sonstiges" },
+  { key: "stl", label: t("STL-Modelle") },
+  { key: "3mf", label: t("3MF-Exporte") },
+  { key: "png", label: t("Vorschaubilder") },
+  { key: "scad", label: t("OpenSCAD-Code") },
+  { key: "refs", label: t("Referenzen") },
+  { key: "other", label: t("Sonstiges") },
 ];
 
 /** Speicherbelegung der Ablage auf dem NAS (Kopfzeile → „Speicher“). */
@@ -37,12 +38,12 @@ export function StorageDialog({ close, open }: { close: () => void; open: (id: n
 
   const prune = async () => {
     const keep = data?.keepModelFiles ?? 3;
-    if (!confirm(`Bei allen Modellen die STL- und 3MF-Dateien aller Versionen außer den neuesten ${keep} entfernen?\n\nCode, Vorschaubilder und Versionsliste bleiben erhalten – ältere Versionen lassen sich jederzeit öffnen und neu rendern.`))
+    if (!confirm(t("Bei allen Modellen die STL- und 3MF-Dateien aller Versionen außer den neuesten {keep} entfernen?\n\nCode, Vorschaubilder und Versionsliste bleiben erhalten – ältere Versionen lassen sich jederzeit öffnen und neu rendern.", { keep })))
       return;
     setPruning(true);
     try {
       const { freed } = await api.pruneStorage();
-      setPruned(freed ? `${fmtBytes(freed)} freigegeben.` : "Nichts zu entfernen.");
+      setPruned(freed ? t("{size} freigegeben.", { size: fmtBytes(freed) }) : t("Nichts zu entfernen."));
       await load();
     } catch (e: any) {
       setError(e.message);
@@ -54,26 +55,26 @@ export function StorageDialog({ close, open }: { close: () => void; open: (id: n
   return (
     <div className="modal-backdrop" onClick={close}>
       <div className="modal wide" onClick={(e) => e.stopPropagation()}>
-        <h3>Speicher auf dem NAS</h3>
+        <h3>{t("Speicher auf dem NAS")}</h3>
         {error && <div className="form-error">{error}</div>}
-        {!data && !error && <p className="muted">Ermittle Dateigrößen …</p>}
+        {!data && !error && <p className="muted">{t("Ermittle Dateigrößen …")}</p>}
         {data && (
           <>
             <div className="storage-summary">
               <div>
-                <span className="muted small">Belegt durch die App</span>
+                <span className="muted small">{t("Belegt durch die App")}</span>
                 <strong>{fmtBytes(data.total)}</strong>
               </div>
               {data.disk && (
                 <div>
-                  <span className="muted small">Frei auf dem Volume</span>
+                  <span className="muted small">{t("Frei auf dem Volume")}</span>
                   <strong>
-                    {fmtBytes(data.disk.free)} <span className="muted small">von {fmtBytes(data.disk.size)}</span>
+                    {fmtBytes(data.disk.free)} <span className="muted small">{t("von {size}", { size: fmtBytes(data.disk.size) })}</span>
                   </strong>
                 </div>
               )}
               <div>
-                <span className="muted small">Modelle</span>
+                <span className="muted small">{t("Modelle")}</span>
                 <strong>{data.projects.length}</strong>
               </div>
             </div>
@@ -88,37 +89,37 @@ export function StorageDialog({ close, open }: { close: () => void; open: (id: n
                 ))}
                 {data.otherTotal > 0 && (
                   <tr>
-                    <td>Außerhalb der Modellordner</td>
+                    <td>{t("Außerhalb der Modellordner")}</td>
                     <td>{fmtBytes(data.otherTotal)}</td>
                   </tr>
                 )}
               </tbody>
             </table>
 
-            <h4>Nach Modell</h4>
+            <h4>{t("Nach Modell")}</h4>
             {data.projects.length === 0 ? (
-              <p className="muted">Noch keine Dateien abgelegt.</p>
+              <p className="muted">{t("Noch keine Dateien abgelegt.")}</p>
             ) : (
               <div className="usage-scroll storage-scroll">
                 <table className="usage-table storage-table">
                   <thead>
                     <tr>
-                      <th>Modell</th>
-                      <th>Versionen</th>
-                      <th>STL</th>
+                      <th>{t("Modell")}</th>
+                      <th>{t("Versionen")}</th>
+                      <th>{t("STL")}</th>
                       <th>3MF</th>
-                      <th>Bilder</th>
-                      <th>Referenzen</th>
-                      <th>Gesamt</th>
+                      <th>{t("Bilder")}</th>
+                      <th>{t("Referenzen")}</th>
+                      <th>{t("Gesamt")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.projects.map((p) => (
                       <Fragment key={p.folder}>
-                        <tr className="storage-row" onClick={() => setExpanded(expanded === p.folder ? null : p.folder)} title="Klicken für Größe je Version">
+                        <tr className="storage-row" onClick={() => setExpanded(expanded === p.folder ? null : p.folder)} title={t("Klicken für Größe je Version")}>
                           <td>
                             <span className="storage-caret">{expanded === p.folder ? "▾" : "▸"}</span>
-                            {p.title ?? <em className="muted">{p.folder} (ohne Modell in der Datenbank)</em>}
+                            {p.title ?? <em className="muted">{t("{folder} (ohne Modell in der Datenbank)", { folder: p.folder })}</em>}
                           </td>
                           <td>{p.versions.length}</td>
                           <td>{fmtBytes(p.sizes.stl)}</td>
@@ -139,14 +140,14 @@ export function StorageDialog({ close, open }: { close: () => void; open: (id: n
                                 <table className="usage-table storage-versions">
                                   <thead>
                                     <tr>
-                                      <th>Version</th>
-                                      <th>Erstellt</th>
-                                      <th>Von</th>
-                                      <th>Code</th>
-                                      <th>STL</th>
+                                      <th>{t("Version")}</th>
+                                      <th>{t("Erstellt")}</th>
+                                      <th>{t("Von")}</th>
+                                      <th>{t("Code")}</th>
+                                      <th>{t("STL")}</th>
                                       <th>3MF</th>
-                                      <th>Bild</th>
-                                      <th>Gesamt</th>
+                                      <th>{t("Bild")}</th>
+                                      <th>{t("Gesamt")}</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -154,9 +155,9 @@ export function StorageDialog({ close, open }: { close: () => void; open: (id: n
                                       <tr key={v.nr}>
                                         <td>v{v.nr}</td>
                                         <td>{v.createdAt ? fmtDateTime(v.createdAt) : "–"}</td>
-                                        <td>{v.source === "claude" ? "Claude" : v.source === "manuell" ? "Manuell" : (v.source ?? "–")}</td>
+                                        <td>{v.source === "claude" ? "Claude" : v.source === "manuell" ? t("Manuell") : (v.source ?? "–")}</td>
                                         <td>{sizeOrDash(v.sizes.scad)}</td>
-                                        <td>{v.sizes.stl ? fmtBytes(v.sizes.stl) : <span className="muted" title="Beim Öffnen der Version neu gerendert">aufgeräumt</span>}</td>
+                                        <td>{v.sizes.stl ? fmtBytes(v.sizes.stl) : <span className="muted" title={t("Beim Öffnen der Version neu gerendert")}>{t("aufgeräumt")}</span>}</td>
                                         <td>{sizeOrDash(v.sizes["3mf"])}</td>
                                         <td>{sizeOrDash(v.sizes.png)}</td>
                                         <td>
@@ -168,12 +169,12 @@ export function StorageDialog({ close, open }: { close: () => void; open: (id: n
                                 </table>
                               )}
                               <div className="muted small">
-                                {p.files} Dateien · Ordner {p.folder}
+                                {tn(p.files, "{n} Datei", "{n} Dateien")} · {t("Ordner {folder}", { folder: p.folder })}
                                 {p.id != null && (
                                   <>
                                     {" · "}
                                     <button className="link-btn" onClick={() => (close(), open(p.id!))}>
-                                      Modell öffnen
+                                      {t("Modell öffnen")}
                                     </button>
                                   </>
                                 )}
@@ -188,20 +189,21 @@ export function StorageDialog({ close, open }: { close: () => void; open: (id: n
               </div>
             )}
             <p className="muted small">
-              Ablageordner: <code>{data.dataDir}</code>. Jede Version speichert Code und ein Vorschaubild. STL-Dateien (bei mehreren
-              Teilen jedes Teil zusätzlich einzeln) und exportierte 3MF behalten nur die neuesten {data.keepModelFiles} Versionen eines
-              Modells – ältere werden beim Speichern einer neuen Version automatisch entfernt und lassen sich jederzeit neu rendern.
+              {rich(
+                "Ablageordner: {dir}. Jede Version speichert Code und ein Vorschaubild. STL-Dateien (bei mehreren Teilen jedes Teil zusätzlich einzeln) und exportierte 3MF behalten nur die neuesten {n} Versionen eines Modells – ältere werden beim Speichern einer neuen Version automatisch entfernt und lassen sich jederzeit neu rendern.",
+                { dir: <code>{data.dataDir}</code>, n: data.keepModelFiles },
+              )}
             </p>
             <div className="storage-prune">
               <button disabled={pruning} onClick={() => void prune()}>
-                {pruning ? "Räume auf …" : "Bestehende Modelle jetzt aufräumen"}
+                {pruning ? t("Räume auf …") : t("Bestehende Modelle jetzt aufräumen")}
               </button>
               {pruned && <span className="muted small">{pruned}</span>}
             </div>
           </>
         )}
         <div className="modal-actions">
-          <button onClick={close}>Schließen</button>
+          <button onClick={close}>{t("Schließen")}</button>
         </div>
       </div>
     </div>

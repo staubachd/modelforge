@@ -5,6 +5,7 @@
 import type { ParamValue } from "../openscad/params";
 import { TEXT_FONTS as BUNDLED_FONTS } from "../openscad/bundledFonts";
 import { MOTIF_FONT } from "./motifs";
+import { t } from "../i18n";
 
 export interface IllusionColors {
   sockel: string;
@@ -37,11 +38,11 @@ export const DEFAULT_VALUES: Record<string, ParamValue> = {
 export const FILLERS = ["❤", "⭐", "❄", "🌼", "🍀", "🎵", "⚽", "🐾"];
 
 export const COLOR_PRESETS: Record<string, { label: string; colors: IllusionColors }> = {
-  kontrast: { label: "Schwarz/Weiß", colors: { sockel: "#1F1F1F", schrift: "#F2F2F2" } },
-  rot: { label: "Rot", colors: { sockel: "#F2F2F2", schrift: "#C62828" } },
-  gold: { label: "Gold", colors: { sockel: "#2B2B2B", schrift: "#D4A017" } },
-  blau: { label: "Blau", colors: { sockel: "#F2F2F2", schrift: "#2563EB" } },
-  einfarbig: { label: "Einfarbig", colors: { sockel: "#F2F2F2", schrift: "#F2F2F2" } },
+  kontrast: { label: t("Schwarz/Weiß"), colors: { sockel: "#1F1F1F", schrift: "#F2F2F2" } },
+  rot: { label: t("Rot"), colors: { sockel: "#F2F2F2", schrift: "#C62828" } },
+  gold: { label: t("Gold"), colors: { sockel: "#2B2B2B", schrift: "#D4A017" } },
+  blau: { label: t("Blau"), colors: { sockel: "#F2F2F2", schrift: "#2563EB" } },
+  einfarbig: { label: t("Einfarbig"), colors: { sockel: "#F2F2F2", schrift: "#F2F2F2" } },
 };
 
 export const DEFAULT_SETTINGS: IllusionSettings = {
@@ -132,7 +133,8 @@ $fn = 40;
 motiv_schrift = ${str(MOTIF_FONT)};
 
 function gross_text(s) = chr([for (c = s) let(o = ord(c))
-  (o >= 97 && o <= 122) || (o >= 224 && o <= 254 && o != 247) ? o - 32 : o == 255 ? 376 : o]);
+  (o >= 97 && o <= 122) || (o >= 224 && o <= 254 && o != 247) ? o - 32 : o == 255 ? 376
+  : o == 259 || o == 351 || o == 355 || o == 537 || o == 539 ? o - 1 : o]); // ă ş ţ ș ț
 wa = grossbuchstaben && text_vorne != "" ? gross_text(text_vorne) : text_vorne;
 wb = grossbuchstaben && text_seite != "" ? gross_text(text_seite) : text_seite;
 n = max(len(wa), len(wb));

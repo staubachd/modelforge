@@ -14,6 +14,7 @@ import { registerRefRoutes } from "./refs.js";
 import { registerStorageRoutes } from "./storage.js";
 import { registerFontRoutes } from "./fonts.js";
 import { registerToolRoutes } from "./tools.js";
+import { registerSettingsRoutes } from "./settings.js";
 
 function startupChecks(log: (msg: string) => void) {
   if (process.env.ANTHROPIC_API_KEY)
@@ -32,6 +33,7 @@ async function main() {
 
   await app.register(cookie);
   registerAuth(app);
+  registerSettingsRoutes(app);
   registerProjectRoutes(app);
   registerAgentRoutes(app);
   registerUsageRoutes(app);

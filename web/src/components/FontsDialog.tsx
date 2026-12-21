@@ -4,6 +4,7 @@ import { invalidateFonts } from "../openscad/fonts";
 import { toBase64 } from "../openscad/render";
 import { fmtBytes } from "./StorageDialog";
 import { copyText } from "../clipboard";
+import { t } from "../i18n";
 
 // Vorschau im Browser: jede Schrift einmal als Webfont registrieren.
 const loaded = new Set<number>();
@@ -42,19 +43,19 @@ function FontRow({ f, sample, onDelete }: { f: CustomFont; sample: string; onDel
       <div className="font-actions">
         <button
           className="small-btn"
-          title="Angabe für OpenSCAD kopieren"
+          title={t("Angabe für OpenSCAD kopieren")}
           onClick={async () => {
             const text = `font = "${f.spec}"`;
             if (await copyText(text)) {
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
-            } else prompt("Kopieren nicht möglich – bitte hier markieren und mit Strg+C kopieren:", text);
+            } else prompt(t("Kopieren nicht möglich – bitte hier markieren und mit Strg+C kopieren:"), text);
           }}
         >
-          {copied ? "Kopiert" : <code>{f.spec}</code>}
+          {copied ? t("Kopiert") : <code>{f.spec}</code>}
         </button>
         <button className="small-btn danger-text" onClick={onDelete}>
-          Löschen
+          {t("Löschen")}
         </button>
       </div>
     </div>
@@ -66,7 +67,7 @@ export function FontsDialog({ close }: { close: () => void }) {
   const [fonts, setFonts] = useState<CustomFont[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sample, setSample] = useState("Beispieltext ÄÖÜ äöüß 0123");
+  const [sample, setSample] = useState(t("Beispieltext ÄÖÜ äöüß 0123"));
   const fileRef = useRef<HTMLInputElement>(null);
   const load = () =>
     api
@@ -93,7 +94,7 @@ export function FontsDialog({ close }: { close: () => void }) {
   };
 
   const remove = async (f: CustomFont) => {
-    if (!confirm(`Schrift „${f.spec}“ löschen?\n\nModelle, die sie verwenden, rendern danach mit einer Ersatzschrift.`)) return;
+    if (!confirm(t("Schrift „{spec}“ löschen?\n\nModelle, die sie verwenden, rendern danach mit einer Ersatzschrift.", { spec: f.spec }))) return;
     try {
       await api.deleteFont(f.id);
       invalidateFonts();
@@ -106,15 +107,16 @@ export function FontsDialog({ close }: { close: () => void }) {
   return (
     <div className="modal-backdrop" onClick={() => !busy && close()}>
       <div className="modal wide" onClick={(e) => e.stopPropagation()}>
-        <h3>Eigene Schriften</h3>
+        <h3>{t("Eigene Schriften")}</h3>
         <p className="muted small">
-          TTF- oder OTF-Dateien hochladen – sie stehen danach in allen Modellen für Beschriftungen bereit. Claude kennt die
-          Liste: Im Chat einfach die Schrift nennen, z. B. „Beschriftung in {fonts?.[0]?.family ?? "Roboto"}“. Bitte auf die
-          Lizenz der Schrift achten, wenn die Modelle verkauft werden.
+          {t(
+            "TTF- oder OTF-Dateien hochladen – sie stehen danach in allen Modellen für Beschriftungen bereit. Claude kennt die Liste: Im Chat einfach die Schrift nennen, z. B. „Beschriftung in {font}“. Bitte auf die Lizenz der Schrift achten, wenn die Modelle verkauft werden.",
+            { font: fonts?.[0]?.family ?? "Roboto" },
+          )}
         </p>
         <div className="font-toolbar">
           <button className="primary" disabled={busy} onClick={() => fileRef.current?.click()}>
-            {busy ? "Lade hoch …" : "Schrift hochladen"}
+            {busy ? t("Lade hoch …") : t("Schrift hochladen")}
           </button>
           <input
             ref={fileRef}
@@ -128,11 +130,11 @@ export function FontsDialog({ close }: { close: () => void }) {
               if (list.length) void upload(list);
             }}
           />
-          <input className="font-sample-input" value={sample} onChange={(e) => setSample(e.target.value)} placeholder="Vorschautext" />
+          <input className="font-sample-input" value={sample} onChange={(e) => setSample(e.target.value)} placeholder={t("Vorschautext")} />
         </div>
         {error && <div className="form-error">{error}</div>}
-        {!fonts && !error && <p className="muted">Lade …</p>}
-        {fonts && !fonts.length && <p className="muted">Noch keine eigenen Schriften. Mitgeliefert sind die DejaVu-Schriften.</p>}
+        {!fonts && !error && <p className="muted">{t("Lade …")}</p>}
+        {fonts && !fonts.length && <p className="muted">{t("Noch keine eigenen Schriften. Mitgeliefert sind die DejaVu-Schriften.")}</p>}
         {fonts && fonts.length > 0 && (
           <div className="font-list">
             {fonts.map((f) => (
@@ -142,7 +144,7 @@ export function FontsDialog({ close }: { close: () => void }) {
         )}
         <div className="modal-actions">
           <button onClick={close} disabled={busy}>
-            Schließen
+            {t("Schließen")}
           </button>
         </div>
       </div>

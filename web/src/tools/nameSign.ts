@@ -2,6 +2,7 @@
 // Die Datei ist ein ganz normales Modell – nach „Als Modell speichern“ funktionieren Regler, Export und Chat wie gewohnt.
 import type { ParamValue } from "../openscad/params";
 import { TEXT_FONTS as BUNDLED_FONTS } from "../openscad/bundledFonts";
+import { t } from "../i18n";
 
 /** Mehrfarbig: Name als farbige Oberschicht im selben Objekt (AMS). Einleger: Name separat drucken und einsetzen. */
 export type SignMode = "mehrfarbig" | "einleger";
@@ -44,27 +45,27 @@ export interface Preset {
 
 export const PRESETS: Record<string, Preset> = {
   klassisch: {
-    label: "Klassisch",
+    label: t("Klassisch"),
     values: { schrift_buchstabe: "Crimson Pro", schrift_name: "Pacifico", name_hoehe: 22 },
     colors: { letter: "#9AA5B4", name: "#3B82F6" },
   },
   modern: {
-    label: "Modern",
+    label: t("Modern"),
     values: { schrift_buchstabe: "Montserrat", schrift_name: "Poppins SemiBold", name_hoehe: 16 },
     colors: { letter: "#2B2B2B", name: "#F5F5F5" },
   },
   elegant: {
-    label: "Elegant",
+    label: t("Elegant"),
     values: { schrift_buchstabe: "Playfair Display", schrift_name: "Great Vibes", name_hoehe: 28 },
     colors: { letter: "#EFE8DA", name: "#B8860B" },
   },
   verspielt: {
-    label: "Verspielt",
+    label: t("Verspielt"),
     values: { schrift_buchstabe: "Fredoka", schrift_name: "Leckerli One", name_hoehe: 22 },
     colors: { letter: "#F4A6C6", name: "#FFFFFF" },
   },
   fett: {
-    label: "Fett",
+    label: t("Fett"),
     values: { schrift_buchstabe: "Archivo Black", schrift_name: "Lobster", name_hoehe: 22 },
     colors: { letter: "#1F2937", name: "#F59E0B" },
   },

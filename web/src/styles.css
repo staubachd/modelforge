@@ -904,3 +904,20 @@ button.danger-solid { background: var(--danger); border-color: transparent; colo
 .inspector .param > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
 .params-bar button { white-space: nowrap; }
 .inspector .params-bar { flex-wrap: wrap; }
+
+/* ---------- Einstellungen ---------- */
+.library.settings { max-width: 860px; gap: 28px; }
+.settings h2 { margin: 0; font-size: 20px; }
+.settings section > p { margin: 4px 0 12px; }
+.settings-list { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 16px; }
+.settings-row + .settings-row { border-top: 1px solid var(--border); }
+.settings-row > :first-child { flex: 1; min-width: 0; line-height: 1.45; }
+.settings-row > :last-child { flex-shrink: 0; }
+.settings-label { font-weight: 600; }
+.settings .error-text { color: var(--danger); margin-top: 6px; }
+.settings-value { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .settings-row { flex-wrap: wrap; }
+  .settings-row > :first-child { flex-basis: 100%; }
+}

@@ -20,19 +20,21 @@ import TextIllusionTool from "./components/TextIllusionTool";
 import CardInsertTool from "./components/CardInsertTool";
 import CommandPalette, { type Command } from "./components/CommandPalette";
 import ImportDialog from "./components/ImportDialog";
+import Settings from "./components/Settings";
+import { switchLang, t } from "./i18n";
 
 /** Werkzeuge nach Adresse (#/werkzeuge/<schlüssel>) – Name für die Brotkrumen und die Seite selbst. */
 const TOOLS: Record<string, { name: string; page: typeof NameSignTool }> = {
-  namensschild: { name: "Namensschild", page: NameSignTool },
-  "3d-name": { name: "3D-Name", page: Name3DTool },
-  sortierschale: { name: "Sortierschale", page: SortTrayTool },
-  gridfinity: { name: "Gridfinity", page: GridfinityTool },
-  lithophan: { name: "Lithophan", page: LithophaneTool },
-  "anlass-motive": { name: "Anlass-Motive", page: OccasionTool },
-  windlicht: { name: "Windlicht", page: WindlichtTool },
-  leuchtschild: { name: "Leuchtschild", page: LightSignTool },
-  "text-illusion": { name: "Text-Illusion", page: TextIllusionTool },
-  spieleinsatz: { name: "Spieleinsatz", page: CardInsertTool },
+  namensschild: { name: t("Namensschild"), page: NameSignTool },
+  "3d-name": { name: t("3D-Name"), page: Name3DTool },
+  sortierschale: { name: t("Sortierschale"), page: SortTrayTool },
+  gridfinity: { name: t("Gridfinity"), page: GridfinityTool },
+  lithophan: { name: t("Lithophan"), page: LithophaneTool },
+  "anlass-motive": { name: t("Anlass-Motive"), page: OccasionTool },
+  windlicht: { name: t("Windlicht"), page: WindlichtTool },
+  leuchtschild: { name: t("Leuchtschild"), page: LightSignTool },
+  "text-illusion": { name: t("Text-Illusion"), page: TextIllusionTool },
+  spieleinsatz: { name: t("Spieleinsatz"), page: CardInsertTool },
 };
 
 function useHashRoute() {
@@ -44,7 +46,7 @@ function useHashRoute() {
   }, []);
   const m = hash.match(/^#\/p\/(\d+)/);
   const tool = hash.match(/^#\/werkzeuge(?:\/([a-z0-9-]+))?/);
-  return { projectId: m ? Number(m[1]) : null, tools: !!tool, tool: tool?.[1] ?? null };
+  return { projectId: m ? Number(m[1]) : null, tools: !!tool, tool: tool?.[1] ?? null, settings: hash.startsWith("#/einstellungen") };
 }
 
 function UsersDialog({ close }: { close: () => void }) {
@@ -58,7 +60,7 @@ function UsersDialog({ close }: { close: () => void }) {
       await api.addUser(name);
       setUsers(await api.users());
       setName("");
-      setMsg("Benutzer angelegt.");
+      setMsg(t("Benutzer angelegt."));
     } catch (err: any) {
       setMsg(err.message);
     }
@@ -66,19 +68,19 @@ function UsersDialog({ close }: { close: () => void }) {
   return (
     <div className="modal-backdrop" onClick={close}>
       <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={add}>
-        <h3>Benutzer</h3>
+        <h3>{t("Benutzer")}</h3>
         <p>{users.map((u) => u.name).join(", ")}</p>
         <label>
-          Neuer Benutzer
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
+          {t("Neuer Benutzer")}
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Name")} />
         </label>
         {msg && <div className="muted">{msg}</div>}
         <div className="modal-actions">
           <button type="button" onClick={close}>
-            Schließen
+            {t("Schließen")}
           </button>
           <button className="primary" disabled={!name.trim()}>
-            Anlegen
+            {t("Anlegen")}
           </button>
         </div>
       </form>
@@ -86,7 +88,7 @@ function UsersDialog({ close }: { close: () => void }) {
   );
 }
 
-/** Ausklappmenü für alles, was nicht zu Modellen oder Werkzeugen gehört (Verbrauch, Speicher, Schriften, Benutzer). */
+/** Ausklappmenü für alles, was nicht zu Modellen oder Werkzeugen gehört (Verbrauch, Speicher, Schriften, Benutzer, Einstellungen). */
 function OptionsMenu({ items, active }: { items: [string, () => void][]; active: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -111,7 +113,7 @@ function OptionsMenu({ items, active }: { items: [string, () => void][]; active:
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        Optionen <span className="caret">▾</span>
+        {t("Optionen")}{" "}<span className="caret">▾</span>
       </button>
       {open && (
         <div className="nav-menu-list" role="menu">
@@ -138,7 +140,7 @@ function OptionsMenu({ items, active }: { items: [string, () => void][]; active:
 function MainForgeLink() {
   const href = `${window.location.protocol}//${window.location.hostname}/mainforge/`;
   return (
-    <a className="mf-link" href={href} title="MainForge" aria-label="MainForge – zur Startseite">
+    <a className="mf-link" href={href} title="MainForge" aria-label={t("MainForge – zur Startseite")}>
       <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
         <rect width="32" height="32" rx="3" fill="#201e1d" />
         <rect x="5" y="5" width="10" height="10" fill="#ec3013" />
@@ -172,19 +174,22 @@ export default function App() {
   // „Datei importieren“: false = zu, null = Dialog ohne Datei (Auswahl im Dialog), File = schon gewählt/hineingezogen
   const [importing, setImporting] = useState<File | null | false>(false);
   const [crumb, setCrumb] = useState(""); // Titel des geöffneten Modells für den Fenstertitel
-  const { projectId, tools, tool } = useHashRoute();
+  const { projectId, tools, tool, settings } = useHashRoute();
 
   const refresh = () =>
     api
       .status()
-      .then((s: any) => setState({
+      .then((s: any) => {
+        // Sprache des Benutzers gilt auf jedem Gerät; bei einem Wechsel lädt die Seite neu.
+        if (s.user?.lang && switchLang(s.user.lang)) return;
+        setState({
           loading: false,
           setupNeeded: s.setupNeeded,
           user: s.user,
           users: s.users ?? [],
           buildVolume: s.buildVolume ?? [256, 256, 256],
-        }),
-      )
+        });
+      })
       .catch(() => setState((s) => ({ ...s, loading: false })));
 
   useEffect(() => {
@@ -207,58 +212,60 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = crumb ? `${crumb} – ModelForge` : "ModelForge";
+    document.title = crumb ? t("{crumb} – ModelForge", { crumb }) : "ModelForge";
   }, [crumb]);
 
-  if (state.loading) return <div className="empty">Lade …</div>;
+  if (state.loading) return <div className="empty">{t("Lade …")}</div>;
   if (!state.user) return <Login setup={state.setupNeeded} users={state.users} onLogin={() => void refresh()} />;
 
   const anyDialog = usageOpen || storageOpen || fontsOpen || usersOpen;
   const nav: [string, boolean, () => void][] = [
-    ["Modelle", !anyDialog && !tools, () => (window.location.hash = "#/")],
-    ["Werkzeuge", !anyDialog && tools, () => (window.location.hash = "#/werkzeuge")],
+    [t("Modelle"), !anyDialog && !tools && !settings, () => (window.location.hash = "#/")],
+    [t("Werkzeuge"), !anyDialog && tools, () => (window.location.hash = "#/werkzeuge")],
   ];
   const commands: Command[] = [
-    { label: "Modelle", hint: "Bereich", run: () => (window.location.hash = "#/") },
-    { label: "Werkzeuge", hint: "Bereich", run: () => (window.location.hash = "#/werkzeuge") },
-    { label: "Datei importieren (STL/3MF)", hint: "Modell", run: () => setImporting(null) },
-    ...Object.entries(TOOLS).map(([k, t]) => ({ label: t.name, hint: "Werkzeug", run: () => (window.location.hash = `#/werkzeuge/${k}`) })),
-    { label: "Verbrauch", hint: "Optionen", run: () => setUsageOpen(true) },
-    { label: "Speicher", hint: "Optionen", run: () => setStorageOpen(true) },
-    { label: "Schriften", hint: "Optionen", run: () => setFontsOpen(true) },
-    { label: "Benutzer", hint: "Optionen", run: () => setUsersOpen(true) },
+    { label: t("Modelle"), hint: t("Bereich"), run: () => (window.location.hash = "#/") },
+    { label: t("Werkzeuge"), hint: t("Bereich"), run: () => (window.location.hash = "#/werkzeuge") },
+    { label: t("Datei importieren (STL/3MF)"), hint: t("Modell"), run: () => setImporting(null) },
+    ...Object.entries(TOOLS).map(([k, x]) => ({ label: x.name, hint: t("Werkzeug"), run: () => (window.location.hash = `#/werkzeuge/${k}`) })),
+    { label: t("Verbrauch"), hint: t("Optionen"), run: () => setUsageOpen(true) },
+    { label: t("Speicher"), hint: t("Optionen"), run: () => setStorageOpen(true) },
+    { label: t("Schriften"), hint: t("Optionen"), run: () => setFontsOpen(true) },
+    { label: t("Benutzer"), hint: t("Optionen"), run: () => setUsersOpen(true) },
+    { label: t("Einstellungen"), hint: t("Optionen"), run: () => (window.location.hash = "#/einstellungen") },
   ];
   const options: [string, () => void][] = [
-    ["Verbrauch", () => setUsageOpen(true)],
-    ["Speicher", () => setStorageOpen(true)],
-    ["Schriften", () => setFontsOpen(true)],
-    ["Benutzer", () => setUsersOpen(true)],
+    [t("Verbrauch"), () => setUsageOpen(true)],
+    [t("Speicher"), () => setStorageOpen(true)],
+    [t("Schriften"), () => setFontsOpen(true)],
+    [t("Benutzer"), () => setUsersOpen(true)],
+    [t("Einstellungen"), () => (window.location.hash = "#/einstellungen")],
   ];
 
   return (
     <div className="app">
       <header className="app-header">
-        <a className="brand" href="#/" aria-label="ModelForge – zur Modell-Übersicht">
+        <a className="brand" href="#/" aria-label={t("ModelForge – zur Modell-Übersicht")}>
           <Logo />
         </a>
-        <nav className="top-nav" aria-label="Hauptbereiche">
+        <nav className="top-nav" aria-label={t("Hauptbereiche")}>
           {nav.map(([label, active, go]) => (
             <button key={label} className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={go}>
               {label}
             </button>
           ))}
-          <OptionsMenu items={options} active={anyDialog} />
+          <OptionsMenu items={options} active={anyDialog || settings} />
         </nav>
-        <button className="search-btn" onClick={() => setPaletteOpen(true)} title="Modell öffnen oder Befehl ausführen (Strg+K)">
+        <button className="search-btn" onClick={() => setPaletteOpen(true)} title={t("Modell öffnen oder Befehl ausführen (Strg+K)")}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
           </svg>
-          <span className="search-label">Modell öffnen oder Befehl ausführen</span>
-          <kbd>Strg K</kbd>
+          <span className="search-label">{t("Modell öffnen oder Befehl ausführen")}</span>
+          <kbd>{t("Strg K")}</kbd>
         </button>
         <span className="spacer" />
-        <div className="printer-chip" title="Drucker und Bauraum">
+        <div className="printer-chip" title={t("Drucker und Bauraum")}>
           <span className="printer-dot" aria-hidden="true" />
           Bambu Lab X2D <span>{state.buildVolume.join(" × ")} mm</span>
         </div>
@@ -271,7 +278,7 @@ export default function App() {
               void refresh(); // lädt auch die aktuelle Benutzerliste für die Anmeldeseite
             }}
           >
-            Abmelden
+            {t("Abmelden")}
           </button>
         </div>
         <MainForgeLink />
@@ -308,6 +315,15 @@ export default function App() {
           })()
         ) : tools ? (
           <Tools />
+        ) : settings ? (
+          <Settings
+            user={state.user}
+            buildVolume={state.buildVolume}
+            openUsers={() => setUsersOpen(true)}
+            openFonts={() => setFontsOpen(true)}
+            openStorage={() => setStorageOpen(true)}
+            openUsage={() => setUsageOpen(true)}
+          />
         ) : (
           <Library open={(id) => (window.location.hash = `#/p/${id}`)} onImport={(f) => setImporting(f ?? null)} />
         )}

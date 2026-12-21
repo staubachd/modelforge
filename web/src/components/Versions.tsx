@@ -1,7 +1,8 @@
 import type { Version } from "../api";
+import { locale, t, tx } from "../i18n";
 
 const fmt = (ms: number) =>
-  new Date(ms).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  new Date(ms).toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 interface Props {
   versions: Version[];
@@ -17,7 +18,7 @@ interface Props {
 }
 
 export default function Versions({ versions, current, comparing, comparingBusy, onSelect, onCompare, onDiff, onDuplicate }: Props) {
-  if (!versions.length) return <div className="panel-empty">Noch keine Versionen.</div>;
+  if (!versions.length) return <div className="panel-empty">{t("Noch keine Versionen.")}</div>;
   // Knöpfe in der Karte sollen die Karte nicht gleichzeitig öffnen.
   const act = (fn: () => void) => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -37,9 +38,9 @@ export default function Versions({ versions, current, comparing, comparingBusy, 
           <img src={`/api/versions/${v.id}/png`} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
           <div className="version-body">
             <div className="version-title">
-              v{v.nr} <span className={`chip src-${v.source}`}>{v.source === "claude" ? "Claude" : "Manuell"}</span>
+              v{v.nr} <span className={`chip src-${v.source}`}>{v.source === "claude" ? "Claude" : t("Manuell")}</span>
             </div>
-            {v.note && <div className="version-note">{v.note}</div>}
+            {v.note && <div className="version-note">{tx(v.note)}</div>}
             <div className="muted small">
               {v.stats ? v.stats.size.map((n) => n.toFixed(0)).join("×") + " mm · " : ""}
               {fmt(v.createdAt)}
@@ -51,16 +52,16 @@ export default function Versions({ versions, current, comparing, comparingBusy, 
                   className={`small-btn ${comparing === v.id ? "active-btn" : ""}`}
                   disabled={comparingBusy}
                   onClick={act(() => onCompare(v))}
-                  title="Diese Version orange über dem aktuellen Modell einblenden"
+                  title={t("Diese Version orange über dem aktuellen Modell einblenden")}
                 >
-                  {comparing === v.id ? "Vergleich aus" : comparingBusy ? "…" : "Vergleichen"}
+                  {comparing === v.id ? t("Vergleich aus") : comparingBusy ? "…" : t("Vergleichen")}
                 </button>
               )}
-              <button className="small-btn" onClick={act(() => onDiff(v))} title="Code dieser Version mit dem aktuellen Stand vergleichen">
-                Code-Diff
+              <button className="small-btn" onClick={act(() => onDiff(v))} title={t("Code dieser Version mit dem aktuellen Stand vergleichen")}>
+                {t("Code-Diff")}
               </button>
-              <button className="small-btn" onClick={act(() => onDuplicate(v))} title="Neues Modell ab dieser Version anlegen">
-                Als neues Modell
+              <button className="small-btn" onClick={act(() => onDuplicate(v))} title={t("Neues Modell ab dieser Version anlegen")}>
+                {t("Als neues Modell")}
               </button>
             </div>
           </div>

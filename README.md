@@ -3,7 +3,8 @@
 Design your own commercially usable 3D-printing models with Claude, with a live 3D preview,
 parameter sliders, version history and export for the **Bambu Lab X2D**.
 
-> The user interface, Claude's replies and the [NAS installation guide](deploy/DEPLOY.md) are in German.
+> The user interface and Claude's replies are available in German (default) and Romanian; each user picks their
+> language under *Options → Settings* ("Optionen → Einstellungen"). The [NAS installation guide](deploy/DEPLOY.md) is in German.
 > Where this README names something in the UI, the German label is given in parentheses.
 
 > [!WARNING]
@@ -14,7 +15,7 @@ parameter sliders, version history and export for the **Bambu Lab X2D**.
 - **Left:** conversation with Claude, OpenSCAD code, files and briefing
 - **Center:** freely rotatable 3D model on the X2D print bed with dimensions and a version bar; every intermediate version appears live
 - **Right:** sliders and print check (build volume, overhangs, volume, estimated filament), parts and provenance; can be shown or hidden
-- **Ctrl+K** opens the search: open a model, start a tool, or go to usage, storage, fonts and users
+- **Ctrl+K** opens the search: open a model, start a tool, or go to usage, storage, fonts, users and settings
 - Claude writes **parametric OpenSCAD code**, has it rendered, checks the images itself and makes corrections
 - **Sliders** change dimensions instantly in the browser, without Claude and without using your subscription quota
 - **Sliders on the model** ("Regler im Modell", the rightmost button above the 3D view): each slider is test-adjusted in the background; numbered markers on the model and on the sliders show what it changes, with the affected surfaces in yellow and the model at the test value in orange
@@ -158,7 +159,7 @@ via `import()`), every model can also be opened and edited in desktop OpenSCAD w
 ## Conventions in the OpenSCAD code
 
 Claude follows these rules (see [server/prompt.ts](server/prompt.ts)), and the same applies to code you write
-yourself. Claude uses German parameter names, as in this example:
+yourself. Claude names parameters in the user's language (German in this example):
 
 ```openscad
 /* [Abmessungen] */             ← slider group ("dimensions")

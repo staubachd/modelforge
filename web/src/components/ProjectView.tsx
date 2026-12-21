@@ -33,6 +33,7 @@ import { addImportToCode, importCode } from "../tools/importModel";
 import CodeDiff from "./CodeDiff";
 import { fontFilesFor } from "../openscad/fonts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { locale, t, tn, tx } from "../i18n";
 
 type Tab = "chat" | "code" | "files" | "versions" | "briefing";
 
@@ -46,7 +47,7 @@ function loadInspector() {
 }
 
 const fmtTime = (ms: number) =>
-  new Date(ms).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  new Date(ms).toLocaleString(locale(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 /** So viele der neuesten Versionen stehen in der Leiste unter der 3D-Ansicht. */
 const STRIP_MAX = 5;
@@ -86,6 +87,10 @@ interface Props {
   /** Titel für die Pfadzeile im Kopf der App. */
   onTitle?: (title: string) => void;
 }
+
+// Versionsnotizen bleiben in der Datenbank deutsch und werden beim Anzeigen übersetzt (tx).
+const MANUAL_NOTE = "Manuell angepasst (Regler/Editor)";
+const ADDED_NOTE = "Datei hinzugefügt: ";
 
 export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
   const [project, setProject] = useState<Project | null>(null);
@@ -225,7 +230,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
 
   /** `preview`: darf übersprungen werden, wenn inzwischen ein neuerer Render angefordert wurde. */
   const display = useCallback(async (src: string, opts: { fit?: boolean; label?: string; preview?: boolean } = {}) => {
-    setBusy(opts.label ?? "Rendere …");
+    setBusy(opts.label ?? t("Rendere …"));
     setNeedsRender(false);
     const files = await filesFor(src).catch(() => undefined);
     // Erst nach dem await zählen, damit renderSeq und die Render-Warteschlange dieselbe Reihenfolge haben.
@@ -250,7 +255,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
         if (!out.cached) setLastMs(out.ms);
         if (fit) setFitKey((k) => k + 1);
       } else {
-        setRenderError(out.error ?? "Fehler beim Rendern");
+        setRenderError(out.error ?? t("Fehler beim Rendern"));
       }
     }
     return out;
@@ -335,7 +340,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
         claudeCode.current = src;
         clearHistory();
         setCode(src);
-        const out = await display(src, { label: "Rendere Claudes Entwurf …" });
+        const out = await display(src, { label: t("Rendere Claudes Entwurf …") });
         const ghostNow = visibleGhost.current;
         const body = out.ok
           ? {
@@ -446,7 +451,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
   };
 
   const newSession = async () => {
-    if (!confirm("Neues Gespräch beginnen?\n\nClaude vergisst den bisherigen Verlauf und startet beim nächsten Auftrag mit Briefing, Dateiliste und aktuellem Code. Der Chat bleibt hier sichtbar."))
+    if (!confirm(t("Neues Gespräch beginnen?\n\nClaude vergisst den bisherigen Verlauf und startet beim nächsten Auftrag mit Briefing, Dateiliste und aktuellem Code. Der Chat bleibt hier sichtbar.")))
       return;
     try {
       await api.newSession(id);
@@ -457,7 +462,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
 
   /** Andere Version öffnen – ungespeicherte Änderungen nur nach Rückfrage verwerfen. */
   const pickVersion = (v: Version) => {
-    if (dirty && code.trim() && code.trim() !== v.code.trim() && !confirm("Ungespeicherte Änderungen im Code verwerfen und die Version öffnen?"))
+    if (dirty && code.trim() && code.trim() !== v.code.trim() && !confirm(t("Ungespeicherte Änderungen im Code verwerfen und die Version öffnen?")))
       return false;
     showVersion(v);
     return true;
@@ -554,13 +559,13 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
   useUndoKeys(undo, redo, inspector);
 
   /** Aktuellen Editor-Stand als neue Version speichern (rendert vorher, falls nötig). */
-  const saveVersion = async (note = "Manuell angepasst (Regler/Editor)"): Promise<Version | null> => {
+  const saveVersion = async (note = MANUAL_NOTE): Promise<Version | null> => {
     const src = codeRef.current;
     setSaving(true);
     try {
       const out = lastRender.current?.code === src ? lastRender.current.out : await display(src);
       if (!out.ok) {
-        alert("Speichern nicht möglich – der Code rendert nicht fehlerfrei.");
+        alert(t("Speichern nicht möglich – der Code rendert nicht fehlerfrei."));
         return null;
       }
       const v = await api.saveVersion(id, {
@@ -586,33 +591,32 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
    * Die Verteilung auf eine oder mehrere Platten übernimmt das Rendern (getrennte Objekte per @objekt).
    */
   const addToModel = async (add: NonNullable<RefUploadResult["add"]>) => {
-    if (running) return alert("Claude arbeitet gerade an diesem Modell – die Datei liegt unter „Dateien“ und lässt sich danach einbauen.");
+    if (running) return alert(t("Claude arbeitet gerade an diesem Modell – die Datei liegt unter „Dateien“ und lässt sich danach einbauen."));
     let next: string;
     try {
       next = codeRef.current.trim()
-        ? addImportToCode(codeRef.current, { fileName: add.fileName, modelTitle: project?.title ?? "Modell", parts: add.parts })
+        ? addImportToCode(codeRef.current, { fileName: add.fileName, modelTitle: project?.title ?? t("Modell"), parts: add.parts })
         : importCode(add.fileName, add.parts);
     } catch (e: any) {
       setTab("files");
-      return alert(`Die Datei liegt jetzt unter „Dateien“, ließ sich aber nicht automatisch einbauen: ${e.message}\nBitte Claude im Chat, sie einzubauen.`);
+      return alert(t("Die Datei liegt jetzt unter „Dateien“, ließ sich aber nicht automatisch einbauen: {message}\nBitte Claude im Chat, sie einzubauen.", { message: e.message }));
     }
     clearHistory();
     codeRef.current = next;
     setCode(next);
-    const out = await display(next, { label: "Rendere mit der neuen Datei …", fit: true });
+    const out = await display(next, { label: t("Rendere mit der neuen Datei …"), fit: true });
     if (!out.ok)
       return alert(
-        `Die Datei ist im Code eingebaut, das Modell rendert aber nicht: ${out.error ?? "unbekannter Fehler"}\n` +
-          "Der Stand ist noch nicht gespeichert – im Code-Tab prüfen oder Claude fragen.",
+        t("Die Datei ist im Code eingebaut, das Modell rendert aber nicht: {error}\nDer Stand ist noch nicht gespeichert – im Code-Tab prüfen oder Claude fragen.", { error: tx(out.error) ?? t("unbekannter Fehler") }),
       );
-    await saveVersion(`Datei hinzugefügt: ${add.fileName}`);
+    await saveVersion(ADDED_NOTE + add.fileName);
   };
 
   const download = async (kind: "3mf" | "stl" | "scad" | "zip") => {
     if (!project) return;
     let version = versions.find((v) => v.id === shown.versionId) ?? null;
     if (dirty || !version) {
-      if (!confirm("Der aktuelle Stand ist noch nicht gespeichert. Jetzt als neue Version speichern und exportieren?")) return;
+      if (!confirm(t("Der aktuelle Stand ist noch nicht gespeichert. Jetzt als neue Version speichern und exportieren?"))) return;
       version = await saveVersion();
       if (!version) return;
     }
@@ -626,7 +630,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
       if (kind === "scad") return saveFile(version.code, `${base}.scad`, "text/plain;charset=utf-8");
 
       const out = lastRender.current?.code === version.code && lastRender.current.out.ok ? lastRender.current.out : await display(version.code);
-      if (!out.ok || !out.parts.length) throw new Error(out.error ?? "Das Modell lässt sich nicht rendern.");
+      if (!out.ok || !out.parts.length) throw new Error(out.error ?? t("Das Modell lässt sich nicht rendern."));
       const objects = groupObjects(out.parts, title);
       const meshParts = objects.flatMap((o) => o.parts);
 
@@ -649,7 +653,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
         if (r.kind !== "foto" && version.code.includes(r.name)) files[r.name] = await refData(r);
       saveFile(zipSync(files, { level: 1 }), `${base}.zip`, "application/zip");
     } catch (e: any) {
-      alert(`Export fehlgeschlagen: ${e.message ?? e}`);
+      alert(t("Export fehlgeschlagen: {error}", { error: tx(String(e.message ?? e)) }));
     } finally {
       setExporting(null);
     }
@@ -662,8 +666,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
 
   const remove = async () => {
     const question =
-      `Modell „${project?.title}“ endgültig löschen?\n\n` +
-      "Alle Versionen, Dateien und der Chatverlauf werden entfernt. Das kann nicht rückgängig gemacht werden.";
+      t("Modell „{title}“ endgültig löschen?\n\nAlle Versionen, Dateien und der Chatverlauf werden entfernt. Das kann nicht rückgängig gemacht werden.", { title: project?.title });
     if (!project || !confirm(question)) return;
     try {
       await api.deleteProject(id);
@@ -679,15 +682,15 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
     setComparingBusy(true);
     try {
       const out = await renderModel(v.code, await filesFor(v.code), bedRef.current, { background: true });
-      if (!out.ok) throw new Error(out.error ?? "Version lässt sich nicht rendern");
+      if (!out.ok) throw new Error(out.error ?? t("Version lässt sich nicht rendern"));
       // Kopie: der Viewer gibt die Geometrie des Vergleichs frei, die Teile können aber noch angezeigt werden.
       const geos = out.parts.map((p) => p.geometry);
       const geometry = geos.length === 1 ? geos[0].clone() : mergeGeometries(geos, false);
-      if (!geometry) throw new Error("Teile ließen sich nicht zusammenführen");
-      setGhost({ kind: "version", id: v.id, name: `frühere Version ${v.nr}`, label: `Version ${v.nr}`, geometry });
+      if (!geometry) throw new Error(t("Teile ließen sich nicht zusammenführen"));
+      setGhost({ kind: "version", id: v.id, name: t("frühere Version {nr}", { nr: v.nr }), label: t("Version {nr}", { nr: v.nr }), geometry });
       setGhostVisible(true);
     } catch (e: any) {
-      alert(`Vergleich nicht möglich: ${e.message}`);
+      alert(t("Vergleich nicht möglich: {error}", { error: tx(String(e.message)) }));
     } finally {
       setComparingBusy(false);
     }
@@ -700,25 +703,25 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
     if (cur) {
       const prev = versions.filter((x) => x.nr < diffWith.nr).pop();
       return {
-        oldTitle: prev ? `Version ${prev.nr}` : "leer",
+        oldTitle: prev ? t("Version {nr}", { nr: prev.nr }) : t("leer"),
         oldCode: prev?.code ?? "",
-        newTitle: `Version ${diffWith.nr}`,
+        newTitle: t("Version {nr}", { nr: diffWith.nr }),
         newCode: diffWith.code,
       };
     }
     const shownV = versions.find((x) => x.id === shown.versionId);
     return {
-      oldTitle: `Version ${diffWith.nr}`,
+      oldTitle: t("Version {nr}", { nr: diffWith.nr }),
       oldCode: diffWith.code,
-      newTitle: dirty || !shownV ? "aktueller Editor-Stand" : `Version ${shownV.nr}`,
+      newTitle: dirty || !shownV ? t("aktueller Editor-Stand") : t("Version {nr}", { nr: shownV.nr }),
       newCode: code,
     };
   })();
 
   const duplicate = async (v?: Version) => {
     const which = v ?? versions.find((x) => x.id === shown.versionId) ?? versions[versions.length - 1];
-    const note = dirty ? "\n\nHinweis: Ungespeicherte Änderungen im Editor werden nicht übernommen." : "";
-    if (!confirm(`Neues Modell als Kopie anlegen${which ? ` (ab Version ${which.nr})` : ""}?\nBriefing, Tags und Dateien werden übernommen, der Chat nicht.${note}`))
+    const note = dirty ? t("\n\nHinweis: Ungespeicherte Änderungen im Editor werden nicht übernommen.") : "";
+    if (!confirm(`${which ? t("Neues Modell als Kopie anlegen (ab Version {nr})?", { nr: which.nr }) : t("Neues Modell als Kopie anlegen?")}\n${t("Briefing, Tags und Dateien werden übernommen, der Chat nicht.")}${note}`))
       return;
     try {
       const r = await api.duplicateProject(id, which?.id);
@@ -733,7 +736,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
     try {
       const data = await refData(r);
       const geometry = new STLLoader().parse(data.slice().buffer);
-      setGhost({ kind: "ref", id: r.id, name: `Referenzdatei „${r.name}“`, label: "Referenz", geometry });
+      setGhost({ kind: "ref", id: r.id, name: t("Referenzdatei „{name}“", { name: r.name }), label: t("Referenz"), geometry });
       setGhostVisible(true);
       if (!parts.length) setFitKey((k) => k + 1);
     } catch (e: any) {
@@ -743,9 +746,9 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
 
   const deleteRef = async (r: Ref) => {
     const used = codeRef.current.includes(r.name)
-      ? "\n\nAchtung: Der aktuelle Code bindet diese Datei per import() ein und rendert danach nicht mehr."
+      ? t("\n\nAchtung: Der aktuelle Code bindet diese Datei per import() ein und rendert danach nicht mehr.")
       : "";
-    if (!confirm("Datei „" + r.name + "“ aus dem Projekt löschen?" + used)) return;
+    if (!confirm(t("Datei „{name}“ aus dem Projekt löschen?{used}", { name: r.name, used }))) return;
     try {
       await api.deleteRef(r.id);
       refBytes.current.delete(r.id);
@@ -757,7 +760,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
   };
 
   if (loadError) return <div className="empty">{loadError}</div>;
-  if (!project) return <div className="empty">Lade …</div>;
+  if (!project) return <div className="empty">{t("Lade …")}</div>;
 
   const current = versions.find((v) => v.id === shown.versionId);
   const foreign = refs.filter((r) => r.origin === "fremd");
@@ -765,7 +768,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
 
   const nextNr = Math.max(0, ...versions.map((v) => v.nr)) + 1;
   const statusSelect = (
-    <select className="status-select" aria-label="Status" title="Status ändern" value={project.status} onChange={(e) => patch({ status: e.target.value })}>
+    <select className="status-select" aria-label={t("Status")} title={t("Status ändern")} value={project.status} onChange={(e) => patch({ status: e.target.value })}>
       {Object.entries(STATUS_LABELS).map(([k, v]) => (
         <option key={k} value={k}>
           {v}
@@ -783,7 +786,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
         if (!f) return;
         e.preventDefault();
         if (isRefFile(f)) setUploadFile(f);
-        else alert("Nur STL-, 3MF- und SVG-Dateien sowie Fotos können hochgeladen werden.");
+        else alert(t("Nur STL-, 3MF- und SVG-Dateien sowie Fotos können hochgeladen werden."));
       }}
     >
       {uploadFile && (
@@ -810,7 +813,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
             const r = added[0];
             if (uploadFromChat.current) {
               // Im Chat bleiben und die Datei im Entwurf nennen, damit Claude sie sich sicher ansieht.
-              const hint = `(siehe ${r.kind === "foto" ? "Foto" : "Datei"} ${r.name})`;
+              const hint = r.kind === "foto" ? t("(siehe Foto {name})", { name: r.name }) : t("(siehe Datei {name})", { name: r.name });
               setDraft((d) => (d.trim() ? `${d.trimEnd()} ${hint}` : `${hint} `));
             } else setTab("files");
             uploadFromChat.current = false;
@@ -821,48 +824,48 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
       {usageOpen && usage && <ProjectUsageDialog usage={usage} close={() => setUsageOpen(false)} />}
       {diffInfo && <CodeDiff {...diffInfo} close={() => setDiffWith(null)} />}
 
-      <section className="model-bar" aria-label="Modell">
+      <section className="model-bar" aria-label={t("Modell")}>
         <div className="model-title">
           <input
             className="title-input"
-            aria-label="Titel"
+            aria-label={t("Titel")}
             defaultValue={project.title}
             key={project.title}
             size={Math.max(project.title.length, 8)}
             onBlur={(e) => e.target.value.trim() && e.target.value !== project.title && patch({ title: e.target.value.trim() })}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-            title="Titel ändern"
+            title={t("Titel ändern")}
           />
           <div className="model-meta">
             <span>
-              {current ? `Version ${current.nr} vom ${fmtTime(current.createdAt)}` : versions.length ? "Ungespeicherter Stand" : "Noch keine Version"}
+              {current ? t("Version {nr} vom {date}", { nr: current.nr, date: fmtTime(current.createdAt) }) : versions.length ? t("Ungespeicherter Stand") : t("Noch keine Version")}
             </span>
             {statusSelect}
             {foreign.length > 0 && (
               <span
                 className="chip foreign-chip"
-                title={"Enthält fremde Datei(en): " + foreign.map((r) => r.originalName).join(", ") + " – das Ergebnis darf nicht verkauft werden."}
+                title={t("Enthält fremde Dateien: {files} – das Ergebnis darf nicht verkauft werden.", { files: foreign.map((r) => r.originalName).join(", ") })}
               >
-                Fremddatei – nur privat
+                {t("Fremddatei – nur privat")}
               </span>
             )}
           </div>
         </div>
         <div className="model-actions">
-          {exporting && <span className="muted small">Export läuft …</span>}
+          {exporting && <span className="muted small">{t("Export läuft …")}</span>}
           <button
             className={`icon-btn ${inspector ? "on" : ""}`}
             aria-pressed={inspector}
             onClick={() => setInspector(!inspector)}
-            title={inspector ? "Regler und Druckprüfung ausblenden" : "Regler und Druckprüfung einblenden"}
+            title={inspector ? t("Regler und Druckprüfung ausblenden") : t("Regler und Druckprüfung einblenden")}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M4 4h16v16H4zM15 4v16" />
             </svg>
-            <span>Regler</span>
+            <span>{t("Regler")}</span>
           </button>
-          <button onClick={() => void duplicate()} disabled={!versions.length} title="Neues Modell als Kopie anlegen (angezeigte Version, Briefing, Tags, Dateien)">
-            Duplizieren
+          <button onClick={() => void duplicate()} disabled={!versions.length} title={t("Neues Modell als Kopie anlegen (angezeigte Version, Briefing, Tags, Dateien)")}>
+            {t("Duplizieren")}
           </button>
           <SplitButton
             label={
@@ -870,18 +873,18 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
                 </svg>
-                Export 3MF
+                {t("Export 3MF")}
               </>
             }
-            title="3MF für Bambu Studio (bei Teilen: mehrteilig)"
+            title={t("3MF für Bambu Studio (bei Teilen: mehrteilig)")}
             disabled={!code || !!exporting}
             onClick={() => void download("3mf")}
-            menuLabel="Weitere Formate"
+            menuLabel={t("Weitere Formate")}
             items={[
-              { label: "STL", title: "Alle Teile als eine STL", onClick: () => void download("stl") },
-              { label: "SCAD", title: "OpenSCAD-Quelltext", onClick: () => void download("scad") },
+              { label: "STL", title: t("Alle Teile als eine STL"), onClick: () => void download("stl") },
+              { label: "SCAD", title: t("OpenSCAD-Quelltext"), onClick: () => void download("scad") },
               ...(parts.length > 1 || usesRefs
-                ? [{ label: "ZIP", title: "SCAD + jedes Teil als STL + eingebundene Referenzdateien", onClick: () => void download("zip") }]
+                ? [{ label: "ZIP", title: t("SCAD + jedes Teil als STL + eingebundene Referenzdateien"), onClick: () => void download("zip") }]
                 : []),
             ]}
           />
@@ -889,14 +892,14 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
       </section>
 
       <div className={`project ${inspector ? "with-inspector" : ""}`} style={leftWidth ? ({ "--left-w": `${leftWidth}px` } as CSSProperties) : undefined}>
-        <aside className="left" aria-label="Gespräch und Quellen">
+        <aside className="left" aria-label={t("Gespräch und Quellen")}>
           <nav className="tabs" role="tablist">
             {(
               [
-                ["chat", "Gespräch", 0],
-                ["code", "Code", 0],
-                ["files", "Dateien", refs.length],
-                ["briefing", "Briefing", 0],
+                ["chat", t("Gespräch"), 0],
+                ["code", t("Code"), 0],
+                ["files", t("Dateien"), refs.length],
+                ["briefing", t("Briefing"), 0],
               ] as [Tab, string, number][]
             ).map(([t, label, count]) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
@@ -923,7 +926,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
                 onChooseDraft={chooseDraft}
                 briefing={project?.briefing}
                 onAttach={(f) => {
-                  if (!isRefFile(f)) return alert("Nur Fotos sowie STL-, 3MF- und SVG-Dateien können hochgeladen werden.");
+                  if (!isRefFile(f)) return alert(t("Nur Fotos sowie STL-, 3MF- und SVG-Dateien können hochgeladen werden."));
                   uploadFromChat.current = true;
                   setUploadFile(f);
                 }}
@@ -942,9 +945,9 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
             )}
             {tab === "versions" && (
               <div className="panel-head">
-                <span>Alle Versionen</span>
+                <span>{t("Alle Versionen")}</span>
                 <button className="link-btn" onClick={() => setTab("chat")}>
-                  Schließen
+                  {t("Schließen")}
                 </button>
               </div>
             )}
@@ -963,33 +966,35 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
             {tab === "briefing" && (
               <div className="brief">
                 <label className="brief-field">
-                  Briefing
+                  {t("Briefing")}
                   <textarea
                     rows={9}
                     defaultValue={project.briefing}
-                    placeholder="Zweck, Zielgruppe, Maße, Material, Farben, Stil, Verkaufskanal …"
+                    placeholder={t("Zweck, Zielgruppe, Maße, Material, Farben, Stil, Verkaufskanal …")}
                     onBlur={(e) => e.target.value !== project.briefing && patch({ briefing: e.target.value })}
                   />
                 </label>
                 <label className="brief-field">
-                  Schlagwörter
+                  {t("Schlagwörter")}
                   <input
-                    placeholder="z. B. büro, geschenk"
+                    placeholder={t("z. B. büro, geschenk")}
                     defaultValue={project.tags}
                     onBlur={(e) => e.target.value !== project.tags && patch({ tags: e.target.value })}
                   />
                 </label>
                 <div className="brief-meta">
-                  <span title="Ordner in der Modell-Ablage">Ordner: {project.folder}</span>
+                  <span title={t("Ordner in der Modell-Ablage")}>{t("Ordner: {folder}", { folder: project.folder })}</span>
                   <span>
-                    Angelegt{project.createdBy ? ` von ${project.createdBy}` : ""} am {fmtTime(project.createdAt)}
+                    {project.createdBy
+                      ? t("Angelegt von {name} am {date}", { name: project.createdBy, date: fmtTime(project.createdAt) })
+                      : t("Angelegt am {date}", { date: fmtTime(project.createdAt) })}
                   </span>
                 </div>
                 <div className="brief-danger">
-                  <button className="danger-btn" onClick={remove} title="Dieses Modell endgültig löschen">
-                    Modell löschen
+                  <button className="danger-btn" onClick={remove} title={t("Dieses Modell endgültig löschen")}>
+                    {t("Modell löschen")}
                   </button>
-                  <span className="muted small">Entfernt alle Versionen, Dateien und das Gespräch.</span>
+                  <span className="muted small">{t("Entfernt alle Versionen, Dateien und das Gespräch.")}</span>
                 </div>
               </div>
             )}
@@ -1026,13 +1031,13 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
               <button
                 className={`stage-foot-label ${tab === "versions" ? "active" : ""}`}
                 onClick={() => setTab(tab === "versions" ? "chat" : "versions")}
-                title="Alle Versionen links anzeigen – mit Vergleich, Code-Diff und „Als neues Modell“"
+                title={t("Alle Versionen links anzeigen – mit Vergleich, Code-Diff und „Als neues Modell“")}
               >
-                Versionen
+                {t("Versionen")}
               </button>
-              {versions.length === 0 && <span className="muted small">noch keine</span>}
+              {versions.length === 0 && <span className="muted small">{t("noch keine")}</span>}
               {versions.length > STRIP_MAX && (
-                <button className="vmore" onClick={() => setTab("versions")} title="Alle Versionen mit Vergleich und Code-Diff">
+                <button className="vmore" onClick={() => setTab("versions")} title={t("Alle Versionen mit Vergleich und Code-Diff")}>
                   +{versions.length - STRIP_MAX}
                 </button>
               )}
@@ -1042,20 +1047,20 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
                   className={`vchip ${v.id === shown.versionId ? "current" : ""}`}
                   aria-current={v.id === shown.versionId}
                   onClick={() => pickVersion(v)}
-                  title={`Version ${v.nr}${v.note ? ` – ${v.note}` : ""}`}
+                  title={`${t("Version {nr}", { nr: v.nr })}${v.note ? ` – ${tx(v.note)}` : ""}`}
                 >
                   <img src={`/api/versions/${v.id}/png`} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />
                   <span>v{v.nr}</span>
                 </button>
               ))}
-              {dirty && code && <span className="vchip vchip-new" aria-hidden="true">neu</span>}
+              {dirty && code && <span className="vchip vchip-new" aria-hidden="true">{t("neu")}</span>}
               {stash != null && (
                 <span className="stash-note">
-                  Claudes Entwurf hat deine ungespeicherten Änderungen ersetzt.
+                  {t("Claudes Entwurf hat deine ungespeicherten Änderungen ersetzt.")}
                   <button className="small-btn" onClick={restoreStash}>
-                    Wiederherstellen
+                    {t("Wiederherstellen")}
                   </button>
-                  <button className="link-btn" onClick={() => setStash(null)} aria-label="Hinweis schließen" title="Hinweis schließen">
+                  <button className="link-btn" onClick={() => setStash(null)} aria-label={t("Hinweis schließen")} title={t("Hinweis schließen")}>
                     ×
                   </button>
                 </span>
@@ -1063,14 +1068,14 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
               {dirty && code && (
                 <span className="edit-state">
                   <span className="dot" />
-                  Nicht gespeichert
+                  {t("Nicht gespeichert")}
                   {current && (
                     <button onClick={() => showVersion(current)}>
-                      Verwerfen
+                      {t("Verwerfen")}
                     </button>
                   )}
                   <button className="primary" disabled={saving} onClick={() => void saveVersion()}>
-                    Als Version {nextNr} speichern
+                    {t("Als Version {nextNr} speichern", { nextNr })}
                   </button>
                 </span>
               )}
@@ -1079,9 +1084,9 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
         />
 
         {inspector && (
-          <aside className="inspector" aria-label="Regler und Druckprüfung">
+          <aside className="inspector" aria-label={t("Regler und Druckprüfung")}>
             <section className="insp-section insp-params">
-              <h2>Regler</h2>
+              <h2>{t("Regler")}</h2>
               <ParamPanel
                 params={params}
                 defaults={paramDefaults}
@@ -1096,7 +1101,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
               />
             </section>
             <section className="insp-section">
-              <h2>Druckprüfung</h2>
+              <h2>{t("Druckprüfung")}</h2>
               <PrintCheck
                 parts={parts}
                 stats={stats}
@@ -1109,30 +1114,34 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
             </section>
             {parts.length > 1 && (
               <section className="insp-section">
-                <h2>Teile</h2>
+                <h2>{t("Teile")}</h2>
                 <ul className="part-list">
                   {parts.map((p) => (
                     <li key={p.name}>
                       <span className="part-swatch" style={{ background: p.color }} />
-                      {p.label}
+                      {tx(p.label)}
                     </li>
                   ))}
                 </ul>
-                <p className="muted small">Das Filament pro Teil weist du beim 3MF in Bambu Studio zu.</p>
+                <p className="muted small">{t("Das Filament pro Teil weist du beim 3MF in Bambu Studio zu.")}</p>
               </section>
             )}
             <section className="insp-section">
-              <h2>Herkunft</h2>
+              <h2>{t("Herkunft")}</h2>
               {foreign.length > 0 ? (
                 <p className="warn-text">
-                  Enthält fremde Datei(en): {foreign.map((r) => r.originalName).join(", ")}. Das Ergebnis darf nicht verkauft werden.
+                  {t("Enthält fremde Dateien: {files}. Das Ergebnis darf nicht verkauft werden.", { files: foreign.map((r) => r.originalName).join(", ") })}
                 </p>
               ) : (
-                <p>Keine Fremddatei im Projekt.</p>
+                <p>{t("Keine Fremddatei im Projekt.")}</p>
               )}
               {usage && usage.totals.jobs > 0 && (
-                <button className="link-btn inline" onClick={() => setUsageOpen(true)} title="Claude-Verbrauch dieses Modells (API-Gegenwert)">
-                  {usage.totals.jobs} Aufträge, {fmtTokens(totalTokens(usage.totals))} Token, ≈ {fmtUsd(usage.totals.costUsd)}
+                <button className="link-btn inline" onClick={() => setUsageOpen(true)} title={t("Claude-Verbrauch dieses Modells (API-Gegenwert)")}>
+                  {t("{jobs}, {tokens} Token, ≈ {cost}", {
+                    jobs: tn(usage.totals.jobs, "{n} Auftrag", "{n} Aufträge"),
+                    tokens: fmtTokens(totalTokens(usage.totals)),
+                    cost: fmtUsd(usage.totals.costUsd),
+                  })}
                 </button>
               )}
             </section>

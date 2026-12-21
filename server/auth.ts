@@ -2,10 +2,16 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { config } from "./config.js";
 import { db } from "./db.js";
+import { isLang, type Lang } from "./settings.js";
 
 export interface User {
   id: number;
   name: string;
+}
+
+/** Angemeldeter Benutzer mit seinen Einstellungen. */
+export interface CurrentUser extends User {
+  lang: Lang;
 }
 
 const COOKIE = "ai3d_sid";
@@ -13,7 +19,7 @@ const SESSION_DAYS = 60;
 
 declare module "fastify" {
   interface FastifyRequest {
-    user?: User;
+    user?: CurrentUser;
   }
 }
 
@@ -46,13 +52,16 @@ async function startSession(userId: number): Promise<string> {
   return token;
 }
 
-async function userFromRequest(req: FastifyRequest): Promise<User | undefined> {
+async function userFromRequest(req: FastifyRequest): Promise<CurrentUser | undefined> {
   const token = req.cookies[COOKIE];
   if (!token) return undefined;
-  return db.get<User>(
-    "SELECT u.id, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?",
+  const row = await db.get<User & { lang: string | null }>(
+    `SELECT u.id, u.name, l.value AS lang FROM sessions s JOIN users u ON u.id = s.user_id
+     LEFT JOIN user_settings l ON l.user_id = u.id AND l.name = 'lang'
+     WHERE s.token = ? AND s.expires_at > ?`,
     [token, Date.now()],
   );
+  return row && { id: row.id, name: row.name, lang: isLang(row.lang) ? row.lang : "de" };
 }
 
 export function registerAuth(app: FastifyInstance) {

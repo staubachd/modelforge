@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { Param, ParamValue } from "../openscad/params";
 import type { ParamEffect } from "../openscad/paramProbe";
+import { rich, t, tx } from "../i18n";
 
 /** `live`: Zwischenwert beim Ziehen (kein Rückgängig-Schritt); `final`: abgeschlossene Änderung. */
 export type ParamPhase = "live" | "final";
@@ -150,12 +151,12 @@ function MarkBadge({ p, marks }: { p: Param; marks: ParamMarks }) {
       }}
       title={
         !e
-          ? "Wird noch ausgewertet …"
+          ? t("Wird noch ausgewertet …")
           : e.status === "none"
-            ? "Keine sichtbare Wirkung am Modell"
+            ? t("Keine sichtbare Wirkung am Modell")
             : e.status === "error"
-              ? "Probewert ließ sich nicht rendern"
-              : "Im Modell hervorheben (festhalten)"
+              ? t("Probewert ließ sich nicht rendern")
+              : t("Im Modell hervorheben (festhalten)")
       }
     >
       {nr}
@@ -163,7 +164,7 @@ function MarkBadge({ p, marks }: { p: Param; marks: ParamMarks }) {
   );
 }
 
-const fmtValue = (v: ParamValue) => (typeof v === "boolean" ? (v ? "an" : "aus") : String(v));
+const fmtValue = (v: ParamValue) => (typeof v === "boolean" ? (v ? t("an") : t("aus")) : String(v));
 
 export default function ParamPanel({ params, defaults, live, onChange, onResetAll, onUndo, onRedo, canUndo, canRedo, note, marks }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -176,8 +177,9 @@ export default function ParamPanel({ params, defaults, live, onChange, onResetAl
   if (!params.length)
     return (
       <div className="panel-empty">
-        Keine Parameter gefunden. Claude legt sie automatisch im Customizer-Format oben im Code an
-        (<code>breite = 80; // [20:200]</code>).
+        {rich("Keine Parameter gefunden. Claude legt sie automatisch im Customizer-Format oben im Code an ({example}).", {
+          example: <code>breite = 80; // [20:200]</code>,
+        })}
       </div>
     );
   const groups = [...new Set(params.map((p) => p.group))];
@@ -185,28 +187,26 @@ export default function ParamPanel({ params, defaults, live, onChange, onResetAl
   return (
     <div className="params" ref={rootRef} onPointerLeave={() => marks?.onHover(null)}>
       <div className="params-bar">
-        <button className="small-btn" disabled={!canUndo} onClick={onUndo} title="Regler-Änderung rückgängig (Strg+Z)">
-          ↶ Rückgängig
+        <button className="small-btn" disabled={!canUndo} onClick={onUndo} title={t("Regler-Änderung rückgängig (Strg+Z)")}>
+          {t("↶ Rückgängig")}
         </button>
-        <button className="small-btn" disabled={!canRedo} onClick={onRedo} title="Wiederholen (Strg+Y)">
+        <button className="small-btn" disabled={!canRedo} onClick={onRedo} title={t("Wiederholen (Strg+Y)")}>
           ↷
         </button>
         <span className="spacer" />
-        <button className="small-btn" disabled={!changed.length} onClick={onResetAll} title="Alle Regler auf die gespeicherte Version zurücksetzen">
-          Alle zurücksetzen{changed.length ? ` (${changed.length})` : ""}
+        <button className="small-btn" disabled={!changed.length} onClick={onResetAll} title={t("Alle Regler auf die gespeicherte Version zurücksetzen")}>
+          {t("Alle zurücksetzen")}{changed.length ? ` (${changed.length})` : ""}
         </button>
       </div>
       <p className="muted small">
-        {note ?? (
-          <>
-            Änderungen rendern sofort im Browser – ohne Claude{live ? ", bei diesem Modell schon beim Ziehen" : ""}. Zum Behalten
-            „Als Version speichern“.
-          </>
-        )}
+        {note ??
+          (live
+            ? t("Änderungen rendern sofort im Browser – ohne Claude, bei diesem Modell schon beim Ziehen. Zum Behalten „Als Version speichern“.")
+            : t("Änderungen rendern sofort im Browser – ohne Claude. Zum Behalten „Als Version speichern“."))}
       </p>
       {groups.map((g) => (
         <fieldset key={g}>
-          <legend>{g}</legend>
+          <legend>{tx(g)}</legend>
           {params
             .filter((p) => p.group === g)
             .map((p) => {
@@ -224,7 +224,7 @@ export default function ParamPanel({ params, defaults, live, onChange, onResetAl
                   <span className="param-label">
                     <span className="param-title">
                       {marks && <MarkBadge p={p} marks={marks} />}
-                      {p.description || p.name}
+                      {tx(p.description) || p.name}
                     </span>
                     {p.description && <small>{p.name}</small>}
                   </span>
@@ -238,7 +238,7 @@ export default function ParamPanel({ params, defaults, live, onChange, onResetAl
                     >
                       {p.options.map((o) => (
                         <option key={String(o.value)} value={String(o.value)}>
-                          {o.label.replace(/#[0-9a-fA-F]{6}\b/, "").trim()}
+                          {tx(o.label.replace(/#[0-9a-fA-F]{6}\b/, "").trim())}
                         </option>
                       ))}
                     </select>
@@ -263,7 +263,7 @@ export default function ParamPanel({ params, defaults, live, onChange, onResetAl
                         e.preventDefault();
                         onChange(p, def);
                       }}
-                      title={`Zurücksetzen auf ${fmtValue(def)}`}
+                      title={t("Zurücksetzen auf {def}", { def: fmtValue(def) })}
                     >
                       ↺
                     </button>

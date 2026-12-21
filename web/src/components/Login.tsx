@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, type User } from "../api";
 import Logo from "./Logo";
+import { t } from "../i18n";
 
 // Anmeldung ohne Passwort: vorhandenen Benutzer anklicken bzw. bei der Ersteinrichtung einen Namen eingeben.
 export default function Login({ setup, users, onLogin }: { setup: boolean; users: User[]; onLogin: (u: User) => void }) {
@@ -32,16 +33,16 @@ export default function Login({ setup, users, onLogin }: { setup: boolean; users
         <h1>
           <Logo size={36} />
         </h1>
-        <p className="muted">{setup ? "Ersteinrichtung: Lege den ersten Benutzer an." : "Wer bist du?"}</p>
+        <p className="muted">{setup ? t("Ersteinrichtung: Lege den ersten Benutzer an.") : t("Wer bist du?")}</p>
         {setup ? (
           <>
             <label>
-              Name
+              {t("Name")}
               <input value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="username" />
             </label>
             {error && <div className="form-error">{error}</div>}
             <button className="primary" disabled={busy || !name.trim()}>
-              Benutzer anlegen
+              {t("Benutzer anlegen")}
             </button>
           </>
         ) : (

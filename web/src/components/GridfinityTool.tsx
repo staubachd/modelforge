@@ -4,15 +4,16 @@ import { COLORS, DEFAULT_SETTINGS, DEFAULTS, GRID, gridCode, gridLayout, type Gr
 import { useToolModel } from "../tools/useToolModel";
 import ParamPanel from "./ParamPanel";
 import ToolPage from "./ToolPage";
+import { locale, t, tx } from "../i18n";
 
 /** Teile-Schalter und Teilung legt das Werkzeug selbst fest. */
 const HIDDEN = new Set(["part"]);
 const MODES: [GridMode, string, string][] = [
-  ["behaelter", "Behälter", "Behälter mit Fächern, Stapelrand und optional Magneten"],
-  ["grundplatte", "Grundplatte", "Raster für die Schublade, auf Wunsch passend aufgefüllt"],
+  ["behaelter", t("Behälter"), t("Behälter mit Fächern, Stapelrand und optional Magneten")],
+  ["grundplatte", t("Grundplatte"), t("Raster für die Schublade, auf Wunsch passend aufgefüllt")],
 ];
 
-const mm = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+const mm = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 export default function GridfinityTool({ buildVolume, open }: { buildVolume: [number, number, number]; open: (id: number) => void }) {
   const m = useToolModel<GridSettings>({
@@ -38,8 +39,8 @@ export default function GridfinityTool({ buildVolume, open }: { buildVolume: [nu
   const v = settings.values;
   const pieces = layout.x.pieces.length * layout.y.pieces.length;
   const title = bin
-    ? `Gridfinity-Behälter ${layout.x.units} × ${layout.y.units} × ${Math.round(layout.height / 7)}`
-    : `Gridfinity-Grundplatte ${layout.x.units} × ${layout.y.units}`;
+    ? t("Gridfinity-Behälter {size}", { size: `${layout.x.units} × ${layout.y.units} × ${Math.round(layout.height / 7)}` })
+    : t("Gridfinity-Grundplatte {size}", { size: `${layout.x.units} × ${layout.y.units}` });
 
   return (
     <ToolPage
@@ -51,23 +52,28 @@ export default function GridfinityTool({ buildVolume, open }: { buildVolume: [nu
       saveInfo={() => ({
         title,
         briefing: bin
-          ? `Gridfinity-Behälter ${layout.x.units} × ${layout.y.units} Rastereinheiten (42 mm), ${layout.height / 7} Höheneinheiten (7 mm), ` +
-            `${v.faecher_x} × ${v.faecher_y} Fächer nach dem Gridfinity-Standard. Erstellt mit dem Werkzeug „Gridfinity“.`
-          : `Gridfinity-Grundplatte mit ${layout.x.units} × ${layout.y.units} Zellen (42 mm)` +
-            (Number(v.schublade_breite) > 0 || Number(v.schublade_tiefe) > 0 ? ", passend zur Schublade mit Rand aufgefüllt" : "") +
-            `${pieces > 1 ? `, geteilt in ${pieces} Stücke` : ""}. Erstellt mit dem Werkzeug „Gridfinity“.`,
+          ? t(
+              "Gridfinity-Behälter {x} × {y} Rastereinheiten (42 mm), {z} Höheneinheiten (7 mm), {cx} × {cy} Fächer nach dem Gridfinity-Standard. Erstellt mit dem Werkzeug „Gridfinity“.",
+              { x: layout.x.units, y: layout.y.units, z: layout.height / 7, cx: Number(v.faecher_x), cy: Number(v.faecher_y) },
+            )
+          : t("Gridfinity-Grundplatte mit {x} × {y} Zellen (42 mm){fit}{split}. Erstellt mit dem Werkzeug „Gridfinity“.", {
+              x: layout.x.units,
+              y: layout.y.units,
+              fit: Number(v.schublade_breite) > 0 || Number(v.schublade_tiefe) > 0 ? t(", passend zur Schublade mit Rand aufgefüllt") : "",
+              split: pieces > 1 ? t(", geteilt in {n} Stücke", { n: pieces }) : "",
+            }),
         note: "Erstellt mit dem Werkzeug „Gridfinity“",
       })}
       headNote={
         layout.tooBig && (
-          <span className="chip foreign-chip foreign-note" title="Mindestens ein Teil ist größer als das Druckbett.">
-            ⚠ Größer als das Druckbett – {bin ? "weniger Rastereinheiten wählen" : "Teilung einschalten"}
+          <span className="chip foreign-chip foreign-note" title={t("Mindestens ein Teil ist größer als das Druckbett.")}>
+            {bin ? t("⚠ Größer als das Druckbett – weniger Rastereinheiten wählen") : t("⚠ Größer als das Druckbett – Teilung einschalten")}
           </span>
         )
       }
     >
       <section className="tool-section">
-        <h4>Art</h4>
+        <h4>{t("Art")}</h4>
         <div className="seg">
           {MODES.map(([mode, label, hint]) => (
             <button key={mode} className={settings.mode === mode ? "active" : ""} onClick={() => setMode(mode)} title={hint}>
@@ -78,62 +84,62 @@ export default function GridfinityTool({ buildVolume, open }: { buildVolume: [nu
       </section>
 
       <section className="tool-section">
-        <h4>Ergebnis</h4>
+        <h4>{t("Ergebnis")}</h4>
         <div className="tray-facts">
           {bin ? (
             <>
-              <span className="muted">Außenmaß</span>
+              <span className="muted">{t("Außenmaß")}</span>
               <span>
-                {mm(layout.x.pieces[0])} × {mm(layout.y.pieces[0])} × {mm(layout.height)} mm{v.stapelrand !== false ? " + 3,8 mm Stapelrand" : ""}
+                {mm(layout.x.pieces[0])} × {mm(layout.y.pieces[0])} × {mm(layout.height)} mm{v.stapelrand !== false ? t(" + 3,8 mm Stapelrand") : ""}
               </span>
-              <span className="muted">Fach innen</span>
+              <span className="muted">{t("Fach innen")}</span>
               <span>
-                {mm(layout.cell!.w)} × {mm(layout.cell!.d)} mm, {mm(layout.cell!.depth)} mm tief
+                {t("{w} × {d} mm, {depth} mm tief", { w: mm(layout.cell!.w), d: mm(layout.cell!.d), depth: mm(layout.cell!.depth) })}
               </span>
             </>
           ) : (
             <>
-              <span className="muted">Zellen</span>
+              <span className="muted">{t("Zellen")}</span>
               <span>
-                {layout.x.units} × {layout.y.units} = {layout.x.units * layout.y.units} (je {GRID} mm)
+                {layout.x.units} × {layout.y.units} = {layout.x.units * layout.y.units} {t("(je {size} mm)", { size: GRID })}
               </span>
-              <span className="muted">Außenmaß</span>
+              <span className="muted">{t("Außenmaß")}</span>
               <span>
                 {mm(layout.x.pieces.reduce((a, b) => a + b, 0))} × {mm(layout.y.pieces.reduce((a, b) => a + b, 0))} × {mm(layout.height)} mm
               </span>
               {(layout.x.pad[0] > 0 || layout.y.pad[0] > 0) && (
                 <>
-                  <span className="muted">Rand</span>
+                  <span className="muted">{t("Rand")}</span>
                   <span>
-                    links/rechts je {mm(layout.x.pad[0])} mm, vorn/hinten je {mm(layout.y.pad[0])} mm
+                    {t("links/rechts je {x} mm, vorn/hinten je {y} mm", { x: mm(layout.x.pad[0]), y: mm(layout.y.pad[0]) })}
                   </span>
                 </>
               )}
-              <span className="muted">Druckstücke</span>
-              <span>{pieces === 1 ? "1 – passt am Stück aufs Bett" : `${pieces} (${layout.x.pieces.length} × ${layout.y.pieces.length}), werden aneinandergelegt`}</span>
+              <span className="muted">{t("Druckstücke")}</span>
+              <span>{pieces === 1 ? t("1 – passt am Stück aufs Bett") : t("{pieces} ({x} × {y}), werden aneinandergelegt", { pieces, x: layout.x.pieces.length, y: layout.y.pieces.length })}</span>
             </>
           )}
         </div>
         {!bin && (
           <label className="tool-check">
             <input type="checkbox" checked={settings.split} onChange={(e) => set({ split: e.target.checked })} />
-            Automatisch in Stücke teilen, wenn die Platte größer als das Druckbett ist
+            {t("Automatisch in Stücke teilen, wenn die Platte größer als das Druckbett ist")}
           </label>
         )}
       </section>
 
       <section className="tool-section">
-        <h4>Farbe</h4>
+        <h4>{t("Farbe")}</h4>
         <div className="tool-row wrap">
           {Object.entries(COLORS).map(([label, c]) => (
             <button key={c} className={`pill-btn ${settings.color === c ? "active" : ""}`} onClick={() => set({ color: c })}>
               <span className="swatch" style={{ background: c }} />
-              {label}
+              {tx(label)}
             </button>
           ))}
           <label className="color-field">
             <input type="color" value={settings.color} onChange={(e) => set({ color: e.target.value.toUpperCase() })} />
-            Eigene
+            {t("Eigene")}
           </label>
         </div>
       </section>
@@ -148,7 +154,7 @@ export default function GridfinityTool({ buildVolume, open }: { buildVolume: [nu
         onRedo={m.redo}
         canUndo={m.canUndo}
         canRedo={m.canRedo}
-        note="Maße nach dem offenen Gridfinity-Standard (Raster 42 mm, Höhe in 7-mm-Schritten) – passt zu Behältern und Platten anderer Generatoren. Alles rendert sofort im Browser."
+        note={t("Maße nach dem offenen Gridfinity-Standard (Raster 42 mm, Höhe in 7-mm-Schritten) – passt zu Behältern und Platten anderer Generatoren. Alles rendert sofort im Browser.")}
       />
     </ToolPage>
   );

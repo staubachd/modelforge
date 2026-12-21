@@ -4,14 +4,15 @@
 import type { ParamValue } from "../openscad/params";
 import { TEXT_FONTS } from "../openscad/bundledFonts";
 import { cleanMotif, MOTIF_FONT, OCCASIONS } from "./motifs";
+import { t } from "../i18n";
 
 export type Product = "anhaenger" | "aufsteller" | "stecker" | "ausstecher";
 
 export const PRODUCTS: Record<Product, { label: string; hint: string }> = {
-  anhaenger: { label: "Anhänger", hint: "Christbaum-, Geschenk- oder Schlüsselanhänger – mit Öse oder Magnet" },
-  aufsteller: { label: "Aufsteller", hint: "Steht von selbst auf der gerade abgeschnittenen Unterkante" },
-  stecker: { label: "Stecker", hint: "Torten- oder Blumenstecker mit spitzem Stab" },
-  ausstecher: { label: "Ausstecher", hint: "Plätzchen-Ausstechform, auf Wunsch mit Prägestempel" },
+  anhaenger: { label: t("Anhänger"), hint: t("Christbaum-, Geschenk- oder Schlüsselanhänger – mit Öse oder Magnet") },
+  aufsteller: { label: t("Aufsteller"), hint: t("Steht von selbst auf der gerade abgeschnittenen Unterkante") },
+  stecker: { label: t("Stecker"), hint: t("Torten- oder Blumenstecker mit spitzem Stab") },
+  ausstecher: { label: t("Ausstecher"), hint: t("Plätzchen-Ausstechform, auf Wunsch mit Prägestempel") },
 };
 
 export interface OccasionSettings {

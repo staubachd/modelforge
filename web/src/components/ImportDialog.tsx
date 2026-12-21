@@ -7,6 +7,7 @@ import { REF_VIEWS, snapshots, VIEWS } from "../openscad/snapshot";
 import { groupPieces, importCode, titleFromFile, type ImportPart } from "../tools/importModel";
 import { startKey } from "./concept";
 import { suggestName } from "./RefUpload";
+import { locale, rich, t, tn, tx } from "../i18n";
 
 const MAX_MB = 150;
 export const isMeshFile = (f: File) => /\.(stl|3mf)$/i.test(f.name);
@@ -41,7 +42,7 @@ export default function ImportDialog({
 
   const pick = (f: File | undefined) => {
     if (!f) return;
-    if (!isMeshFile(f)) return setError("Bitte eine STL- oder 3MF-Datei wählen.");
+    if (!isMeshFile(f)) return setError(t("Bitte eine STL- oder 3MF-Datei wählen."));
     setError("");
     setFile(f);
     setTitle(titleFromFile(f.name));
@@ -53,7 +54,7 @@ export default function ImportDialog({
     setMesh(null);
     setParsing(true);
     (async () => {
-      if (file.size > MAX_MB * 1024 * 1024) throw new Error(`Die Datei ist größer als ${MAX_MB} MB.`);
+      if (file.size > MAX_MB * 1024 * 1024) throw new Error(t("Die Datei ist größer als {MAX_MB} MB.", { MAX_MB }));
       const m = await readMeshFile(file);
       normalize(m.positions); // wirkt auch auf die einzelnen Netze (Ausschnitte desselben Puffers)
       return m;
@@ -88,16 +89,16 @@ export default function ImportDialog({
     if (!file || !mesh || !origin || !title.trim() || busy) return;
     let projectId: number | null = null;
     try {
-      setBusy("Lege Modell an …");
-      const foreign = origin === "fremd" ? " (fremde Datei – nur privat)" : "";
-      const briefing = [`Importiert aus „${file.name}“${foreign}.`, wish.trim()].filter(Boolean).join("\n\n");
+      setBusy(t("Lege Modell an …"));
+      const foreign = origin === "fremd" ? t(" (fremde Datei – nur privat)") : "";
+      const briefing = [t("Importiert aus „{name}“{foreign}.", { name: file.name, foreign }), wish.trim()].filter(Boolean).join("\n\n");
       projectId = (await api.createProject(title.trim().slice(0, 120), briefing)).id;
 
       const base = suggestName(file.name);
       const files: Record<string, Uint8Array> = {};
       const withRefs: (ImportPart & { ref: string })[] = [];
       for (const [i, p] of parts.entries()) {
-        setBusy(parts.length > 1 ? `Lade Teil ${i + 1} von ${parts.length} hoch …` : "Lade Datei hoch …");
+        setBusy(parts.length > 1 ? t("Lade Teil {nr} von {total} hoch …", { nr: i + 1, total: parts.length }) : t("Lade Datei hoch …"));
         const geometry = toGeometry(p.positions);
         const stl = toBinaryStl(p.positions);
         const ref = await api.uploadRef(projectId, {
@@ -113,15 +114,14 @@ export default function ImportDialog({
         withRefs.push({ ...p, ref: ref.name });
       }
 
-      setBusy("Rendere Version 1 …");
+      setBusy(t("Rendere Version 1 …"));
       const code = importCode(file.name, withRefs);
       const r = await renderModel(code, files, buildVolume);
       if (!r.ok || !r.parts.length)
         throw new Error(
-          `OpenSCAD kann die Datei nicht verarbeiten: ${r.error ?? "unbekannter Fehler"}. ` +
-            "Häufige Ursache ist ein nicht geschlossenes Netz – in Bambu Studio „Modell reparieren“ und erneut exportieren.",
+          t("OpenSCAD kann die Datei nicht verarbeiten: {error}. Häufige Ursache ist ein nicht geschlossenes Netz – in Bambu Studio „Modell reparieren“ und erneut exportieren.", { error: tx(r.error) ?? t("unbekannter Fehler") }),
         );
-      setBusy("Speichere Version 1 …");
+      setBusy(t("Speichere Version 1 …"));
       await api.saveVersion(projectId, {
         code,
         stats: r.stats,
@@ -162,12 +162,12 @@ export default function ImportDialog({
           pick(e.dataTransfer.files[0]);
         }}
       >
-        <h3>Datei importieren</h3>
+        <h3>{t("Datei importieren")}</h3>
         <input ref={input} type="file" accept=".stl,.3mf" hidden onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
         {!file ? (
           <button type="button" className={`drop-zone import-drop ${dropping ? "active" : ""}`} onClick={() => input.current?.click()}>
-            <strong>STL oder 3MF wählen</strong>
-            <span className="muted small">Klicken oder Datei hierher ziehen – auch 3MF-Projekte aus Bambu Studio</span>
+            <strong>{t("STL oder 3MF wählen")}</strong>
+            <span className="muted small">{t("Klicken oder Datei hierher ziehen – auch 3MF-Projekte aus Bambu Studio")}</span>
           </button>
         ) : (
           <div className="ref-upload">
@@ -177,7 +177,7 @@ export default function ImportDialog({
                 {file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB{" "}
                 {!busy && (
                   <button type="button" className="link-btn" onClick={() => input.current?.click()}>
-                    Andere Datei
+                    {t("Andere Datei")}
                   </button>
                 )}
               </div>
@@ -185,20 +185,20 @@ export default function ImportDialog({
                 <div>
                   <strong>{preview.stats.size.map((n) => n.toFixed(1)).join(" × ")} mm</strong>
                   <div className="muted small">
-                    {preview.stats.triangles.toLocaleString("de-DE")} Dreiecke
-                    {mesh && mesh.objects > 1 ? ` · ${mesh.objects} Objekte` : ""}
+                    {tn(preview.stats.triangles, "{n} Dreieck", "{n} Dreiecke", { n: preview.stats.triangles.toLocaleString(locale()) })}
+                    {mesh && mesh.objects > 1 && ` · ${t("{n} Objekte", { n: mesh.objects })}`}
                   </div>
-                  {exceeds && <div className="warn-text small">Größer als der Bauraum – nach dem Import mit „Skalierung“ verkleinern.</div>}
-                  {tooBig && <div className="warn-text small">Sehr detailreich – Rendern kann im Browser langsam werden.</div>}
+                  {exceeds && <div className="warn-text small">{t("Größer als der Bauraum – nach dem Import mit „Skalierung“ verkleinern.")}</div>}
+                  {tooBig && <div className="warn-text small">{t("Sehr detailreich – Rendern kann im Browser langsam werden.")}</div>}
                   {mesh?.painted && (
-                    <div className="warn-text small">Aufgemalte Farben (Farbmalen im Slicer) werden nicht übernommen – nur Farben ganzer Teile.</div>
+                    <div className="warn-text small">{t("Aufgemalte Farben (Farbmalen im Slicer) werden nicht übernommen – nur Farben ganzer Teile.")}</div>
                   )}
                 </div>
               )}
               {canSplit && (
                 <label className="checkbox">
                   <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} disabled={!!busy} />
-                  Teile getrennt übernehmen (mit Farben aus der Datei)
+                  {t("Teile getrennt übernehmen (mit Farben aus der Datei)")}
                 </label>
               )}
               {parts.length > 1 && (
@@ -206,55 +206,54 @@ export default function ImportDialog({
                   {parts.map((p) => (
                     <li key={p.key}>
                       <span className="swatch" style={{ background: p.color }} />
-                      {p.label}
-                      {p.object && parts.filter((x) => x.object === p.object).length > 1 && <span className="muted small"> · Objekt {p.object}</span>}
+                      {tx(p.label)}
+                      {p.object && parts.filter((x) => x.object === p.object).length > 1 && <span className="muted small">{" "}{t("· Objekt {object}", { object: p.object })}</span>}
                     </li>
                   ))}
                 </ul>
               )}
               <label>
-                Titel
+                {t("Titel")}
                 <input value={title} onChange={(e) => setTitle(e.target.value)} disabled={!!busy} />
               </label>
               <fieldset className="origin" disabled={!!busy}>
-                <legend>Herkunft der Datei</legend>
+                <legend>{t("Herkunft der Datei")}</legend>
                 <label>
                   <input type="radio" checked={origin === "eigen"} onChange={() => setOrigin("eigen")} />
                   <span>
-                    <strong>Eigene Datei</strong> – selbst konstruiert oder mit Gewerbelizenz; Ergebnis darf verkauft werden
+                    {rich("<b>Eigene Datei</b> – selbst konstruiert oder mit Gewerbelizenz; Ergebnis darf verkauft werden")}
                   </span>
                 </label>
                 <label>
                   <input type="radio" checked={origin === "fremd"} onChange={() => setOrigin("fremd")} />
                   <span>
-                    <strong>Fremde Datei – nur privat</strong> – z. B. aus dem Internet ohne Gewerbelizenz; das Modell wird als „nur privat“ markiert
+                    {rich("<b>Fremde Datei – nur privat</b> – z. B. aus dem Internet ohne Gewerbelizenz; das Modell wird als „nur privat“ markiert")}
                   </span>
                 </label>
               </fieldset>
               <label>
-                Was soll Claude ändern? <span className="muted">(optional – Claude startet dann gleich)</span>
+                {t("Was soll Claude ändern?")}{" "}<span className="muted">{t("(optional – Claude startet dann gleich)")}</span>
                 <textarea
                   rows={3}
                   value={wish}
                   onChange={(e) => setWish(e.target.value)}
                   disabled={!!busy}
-                  placeholder="z. B. Zwei Schraublöcher 4 mm an der Rückwand, „Werkstatt“ vorne eingravieren, Fuß 5 mm kürzer"
+                  placeholder={t("z. B. Zwei Schraublöcher 4 mm an der Rückwand, „Werkstatt“ vorne eingravieren, Fuß 5 mm kürzer")}
                 />
               </label>
             </div>
           </div>
         )}
         <p className="muted small">
-          Größe, Drehung, Spiegeln und Abschneiden stellst du danach mit den Reglern ein – ohne Claude. Formänderungen am Netz
-          (Löcher, Aussparungen, Text, Anbauten) macht Claude im Chat.
+          {t("Größe, Drehung, Spiegeln und Abschneiden stellst du danach mit den Reglern ein – ohne Claude. Formänderungen am Netz (Löcher, Aussparungen, Text, Anbauten) macht Claude im Chat.")}
         </p>
         {error && <div className="form-error">{error}</div>}
         <div className="modal-actions">
           <button onClick={close} disabled={!!busy}>
-            Abbrechen
+            {t("Abbrechen")}
           </button>
           <button className="primary" disabled={!mesh || !origin || !title.trim() || !!busy} onClick={() => void create()}>
-            {busy ?? (wish.trim() ? "Importieren und Claude starten" : "Importieren")}
+            {busy ?? (wish.trim() ? t("Importieren und Claude starten") : t("Importieren"))}
           </button>
         </div>
       </div>
