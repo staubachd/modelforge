@@ -125,3 +125,6 @@ export function tx(text: string | null | undefined) {
   }
   return text;
 }
+
+/** true, wenn tx() den Text kennt – auch dann, wenn er in beiden Sprachen gleich lautet („Text“). Auf Deutsch immer false. */
+export const isTranslated = (text: string) => lookup(text) !== undefined || tx(text) !== text;

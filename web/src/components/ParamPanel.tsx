@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { Param, ParamValue } from "../openscad/params";
 import type { ParamEffect } from "../openscad/paramProbe";
-import { rich, t, tx } from "../i18n";
+import { isTranslated, rich, t, tx } from "../i18n";
 
 /** `live`: Zwischenwert beim Ziehen (kein Rückgängig-Schritt); `final`: abgeschlossene Änderung. */
 export type ParamPhase = "live" | "final";
@@ -221,12 +221,13 @@ export default function ParamPanel({ params, defaults, live, onChange, onResetAl
                   className={`param ${marks?.active === p.name ? "pm-active" : ""}`}
                   onPointerEnter={marks ? () => marks.onHover(p.name) : undefined}
                 >
-                  <span className="param-label">
+                  <span className="param-label" title={p.description ? p.name : undefined}>
                     <span className="param-title">
                       {marks && <MarkBadge p={p} marks={marks} />}
                       {tx(p.description) || p.name}
                     </span>
-                    {p.description && <small>{p.name}</small>}
+                    {/* Bei übersetzter Beschreibung wäre der deutsche Name aus dem Code nur verwirrend – er steht dann im Tooltip. */}
+                    {p.description && !isTranslated(p.description) && <small>{p.name}</small>}
                   </span>
                   {p.options ? (
                     <select
