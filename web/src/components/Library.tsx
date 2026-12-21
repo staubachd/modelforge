@@ -1,0 +1,276 @@
+import { useEffect, useState } from "react";
+import { api, STATUS_LABELS, type ProjectSummary, type RateLimit } from "../api";
+import { fmtUsd } from "./UsageDialogs";
+import NewModelDialog from "./NewModelDialog";
+import { isMeshFile } from "./ImportDialog";
+
+const fmtDate = (ms: number) =>
+  new Date(ms).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+/** „vor 20 Minuten“, „gestern“ … – für die Kachel „Weiterarbeiten“. */
+function ago(ms: number) {
+  const min = Math.round((Date.now() - ms) / 60000);
+  if (min < 1) return "gerade eben";
+  if (min < 60) return `vor ${min} Minute${min === 1 ? "" : "n"}`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `vor ${h} Stunde${h === 1 ? "" : "n"}`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "gestern" : `vor ${d} Tagen`;
+}
+
+/** Status in Reihenfolge des Ablaufs; „Archiv“ steht hinten. */
+const STATUS_ORDER = Object.keys(STATUS_LABELS);
+const QUOTA: [string, string][] = [
+  ["five_hour", "5 Stunden"],
+  ["seven_day", "Woche"],
+];
+const pct = (l?: RateLimit) => (l?.utilization == null ? null : l.utilization <= 1 ? l.utilization * 100 : l.utilization);
+
+export default function Library({ open, onImport }: { open: (id: number) => void; onImport: (file?: File) => void }) {
+  const [dropping, setDropping] = useState(false);
+  const [items, setItems] = useState<ProjectSummary[] | null>(null);
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  // Auswahlmodus zum Löschen mehrerer Modelle
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [limits, setLimits] = useState<RateLimit[]>([]);
+  useEffect(() => void api.usage().then((u) => setLimits(u.rateLimits)).catch(() => setLimits([])), []);
+
+  useEffect(() => {
+    // Nur die Antwort auf die neueste Suche übernehmen – eine langsamere ältere würde sie sonst überschreiben.
+    let stale = false;
+    const t = setTimeout(() => {
+      setError("");
+      api
+        .projects(q, "")
+        .then((r) => !stale && setItems(r))
+        .catch((e) => !stale && setError(e.message));
+    }, 200);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+  }, [q, reload]);
+
+  const toggle = (id: number) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected(new Set());
+  };
+
+  const deleteSelected = async () => {
+    const chosen = items?.filter((p) => selected.has(p.id)) ?? [];
+    if (!chosen.length) return;
+    const names =
+      chosen.slice(0, 8).map((p) => `• ${p.title}`).join("\n") +
+      (chosen.length > 8 ? `\n… und ${chosen.length - 8} weitere` : "");
+    const question =
+      `${chosen.length} Modell(e) endgültig löschen?\n\n${names}\n\n` +
+      "Alle Versionen, Dateien und der Chatverlauf werden entfernt. Das kann nicht rückgängig gemacht werden.";
+    if (!confirm(question)) return;
+    setDeleting(true);
+    const failed: string[] = [];
+    for (const p of chosen) {
+      try {
+        await api.deleteProject(p.id);
+      } catch (e: any) {
+        failed.push(`${p.title}: ${e.message}`);
+      }
+    }
+    setDeleting(false);
+    stopSelecting();
+    setReload((n) => n + 1);
+    if (failed.length) alert(`Nicht gelöscht:\n${failed.join("\n")}`);
+  };
+
+  const counts = new Map<string, number>();
+  for (const p of items ?? []) counts.set(p.status, (counts.get(p.status) ?? 0) + 1);
+  const shown = items?.filter((p) => !status || p.status === status);
+  const recent = !q && items?.length ? items.reduce((a, b) => (b.updated_at > a.updated_at ? b : a)) : null;
+  const selling = counts.get("verkauf") ?? 0;
+
+  return (
+    <div
+      className={`library ${dropping ? "dropping" : ""}`}
+      onDragOver={(e) => {
+        if (creating || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropping(false)}
+      onDrop={(e) => {
+        const f = e.dataTransfer.files[0];
+        setDropping(false);
+        if (!f || creating) return;
+        e.preventDefault();
+        if (isMeshFile(f)) onImport(f);
+        else alert("Zum Importieren eine STL- oder 3MF-Datei hierher ziehen.");
+      }}
+    >
+      <div className="library-head">
+        <div>
+          <h1>Modelle</h1>
+          {items && (
+            <p className="muted">
+              {items.length} {items.length === 1 ? "Modell" : "Modelle"}
+              {selling > 0 && `, ${selling} davon im Verkauf`}
+            </p>
+          )}
+        </div>
+        <span className="spacer" />
+        {selecting ? (
+          <>
+            <button onClick={() => setSelected(new Set(shown?.map((p) => p.id)))}>Alle auswählen</button>
+            <button className="danger-solid" disabled={!selected.size || deleting} onClick={() => void deleteSelected()}>
+              {deleting ? "Lösche …" : `${selected.size} löschen`}
+            </button>
+            <button onClick={stopSelecting}>Fertig</button>
+          </>
+        ) : (
+          <>
+            <button onClick={() => onImport()} title="Vorhandene STL- oder 3MF-Datei als neues Modell übernehmen (auch per Hineinziehen)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+              </svg>
+              Datei importieren
+            </button>
+            <button className="primary" onClick={() => setCreating(true)}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Neues Modell
+            </button>
+          </>
+        )}
+      </div>
+
+      {!selecting && (recent || limits.length > 0) && (
+        <div className="library-overview">
+          {recent && (
+            <button className="continue-card" onClick={() => open(recent.id)}>
+              <span className="continue-thumb">
+                {recent.versions > 0 && (
+                  <img src={`/api/projects/${recent.id}/thumb?t=${recent.updated_at}`} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+                )}
+              </span>
+              <span className="continue-body">
+                <span className="muted small">Weiterarbeiten, zuletzt geändert {ago(recent.updated_at)}</span>
+                <span className="continue-title">{recent.title}</span>
+                <span className="muted small">
+                  {STATUS_LABELS[recent.status] ?? recent.status}, Version {recent.versions}
+                </span>
+              </span>
+            </button>
+          )}
+          {limits.length > 0 && (
+            <div className="quota-card" title="Auslastung des Claude-Abos (gemeldet während der Aufträge)">
+              <span className="small">Abo-Kontingent</span>
+              {QUOTA.map(([type, label]) => {
+                const v = pct(limits.find((l) => l.type === type));
+                return (
+                  <div key={type} className="quota-row">
+                    <span className="muted">{label}</span>
+                    <span className="bar" aria-hidden="true">
+                      <span style={{ width: `${Math.min(100, v ?? 0)}%` }} className={v != null && v >= 80 ? "high" : ""} />
+                    </span>
+                    <span>{v == null ? "–" : `${Math.round(v)} %`}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="library-bar">
+        <input className="search" aria-label="Modelle durchsuchen" placeholder="Titel, Schlagwort oder Briefing" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="status-filter" role="group" aria-label="Nach Status filtern">
+          {[["", "Alle", items?.length ?? 0] as const, ...STATUS_ORDER.map((k) => [k, STATUS_LABELS[k], counts.get(k) ?? 0] as const)]
+            .filter(([k, , n]) => !k || n > 0 || k === status)
+            .map(([k, label, n]) => (
+              <button key={k || "alle"} className={`filter-chip ${status === k ? "active" : ""}`} aria-pressed={status === k} onClick={() => setStatus(k)}>
+                {label}
+                <span className="count">{n}</span>
+              </button>
+            ))}
+        </div>
+        <span className="spacer" />
+        {!selecting && !!items?.length && <button onClick={() => setSelecting(true)}>Auswählen</button>}
+      </div>
+      {selecting && <p className="muted small select-hint">Modelle zum Löschen anklicken.</p>}
+      {error && <div className="form-error">{error}</div>}
+
+      {creating && <NewModelDialog close={() => setCreating(false)} open={open} />}
+
+      {items && items.length === 0 && (
+        <div className="empty-state">
+          {q ? (
+            <p>Keine Treffer für „{q}“.</p>
+          ) : (
+            <>
+              <p>Noch keine Modelle.</p>
+              <button className="primary" onClick={() => setCreating(true)}>
+                Erstes Modell anlegen
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {shown && items && items.length > 0 && shown.length === 0 && (
+        <div className="empty-state">
+          <p>In diesem Status liegt gerade kein Modell{q ? " mit diesem Suchbegriff" : ""}.</p>
+        </div>
+      )}
+      <div className="cards">
+        {shown?.map((p) => (
+          <button
+            key={p.id}
+            className={`card ${selecting ? "selectable" : ""} ${selected.has(p.id) ? "selected" : ""}`}
+            aria-pressed={selecting ? selected.has(p.id) : undefined}
+            onClick={() => (selecting ? toggle(p.id) : open(p.id))}
+          >
+            {selecting && <span className="check">{selected.has(p.id) ? "✓" : ""}</span>}
+            <div className="thumb">
+              {p.versions > 0 ? (
+                <img src={`/api/projects/${p.id}/thumb?t=${p.updated_at}`} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+              ) : (
+                <span className="muted">Noch keine Version</span>
+              )}
+              {p.foreign_refs > 0 && (
+                <span className="thumb-badge" title="Enthält fremde Datei – nicht verkaufen">
+                  Fremddatei – nur privat
+                </span>
+              )}
+            </div>
+            <div className="card-body">
+              <div className="card-title">{p.title}</div>
+              <div className="card-meta">
+                <span className={`status-text status-${p.status}`}>{STATUS_LABELS[p.status] ?? p.status}</span>
+                <span className="spacer" />
+                <span>v{p.versions}</span>
+              </div>
+              <div className="card-meta faint">
+                <span>{fmtDate(p.updated_at)}</span>
+                {p.created_by && <span>{p.created_by}</span>}
+                {p.cost_usd > 0 && <span title="Claude-Verbrauch (API-Gegenwert)">≈ {fmtUsd(p.cost_usd)}</span>}
+              </div>
+              {p.tags && <div className="card-tags">{p.tags}</div>}
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
