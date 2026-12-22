@@ -83,6 +83,9 @@ interface Props {
   /** Foto oder 3D-Datei hochladen (Büroklammer oder Einfügen aus der Zwischenablage). */
   onAttach: (file: File) => void;
   onNewSession: () => void;
+  /** Im Modell markierte Stellen, die mit der nächsten Nachricht mitgehen. */
+  spots?: { nr: number; label: string }[];
+  onRemoveSpot?: (nr: number) => void;
 }
 
 export default function Chat({
@@ -99,6 +102,8 @@ export default function Chat({
   briefing,
   onAttach,
   onNewSession,
+  spots = [],
+  onRemoveSpot,
 }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -210,6 +215,15 @@ export default function Chat({
             </button>
           </div>
         )}
+        {spots.length > 0 && (
+          <div className="spot-chips" aria-label={t("Markierte Stellen")}>
+            {spots.map((s) => (
+              <button key={s.nr} className="spot-chip" onClick={() => onRemoveSpot?.(s.nr)} title={t("Markierung {nr} entfernen", { nr: s.nr })}>
+                <b>{s.nr}</b> {s.label || t("Stelle")} <span aria-hidden="true">×</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="chat-input">
           <label htmlFor="chat-text" className="sr-only">
             {t("Nachricht an Claude")}
@@ -218,7 +232,13 @@ export default function Chat({
             id="chat-text"
             rows={3}
             value={text}
-            placeholder={running ? t("Claude arbeitet gerade …") : t("Was soll Claude bauen oder ändern?")}
+            placeholder={
+              running
+                ? t("Claude arbeitet gerade …")
+                : spots.length
+                  ? t("Was soll dort anders werden? Z. B. „Bei 1 ein Loch, 5 mm“")
+                  : t("Was soll Claude bauen oder ändern?")
+            }
             onChange={(e) => setText(e.target.value)}
             onPaste={(e) => {
               // Bild aus der Zwischenablage (z. B. Screenshot) → Upload-Dialog

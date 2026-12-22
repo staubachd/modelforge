@@ -1,12 +1,13 @@
 // Werkzeuge: kurze Claude-Aufrufe ohne Projekt, z. B. Vorschläge für den Namensschild-Assistenten, und die Anlass-Motive.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { query } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import fs from "node:fs";
 import { config } from "./config.js";
 import { agentEnv } from "./agent.js";
+import { withImages } from "./images.js";
 import { LANG_NAMES, type Lang } from "./settings.js";
-import { emptyUsage, recordJob, recordRateLimit, trackStreamEvent } from "./usage.js";
+import { emptyUsage, mainModel, recordJob, recordRateLimit, trackStreamEvent } from "./usage.js";
 
 /** Werkzeug-Aufrufe gehören zu keinem Modell – im Verbrauch zählen sie unter Projekt 0 (Monat/Benutzer). */
 const TOOL_PROJECT_ID = 0;
@@ -124,21 +125,6 @@ Antworte ausschließlich mit einem JSON-Objekt dieser Form, ohne weiteren Text:
  "farbe_basis": "#RRGGBB", "farbe_motiv": "#RRGGBB", "begruendung": "ein kurzer Satz auf ${LANG_NAMES[lang]}, warum diese Wahl passt"}`;
 }
 
-/** Eine Nutzernachricht mit Bildern vor dem Text (Streaming-Eingabe des SDK – ein reiner Text-Prompt kann keine Bilder tragen). */
-async function* withImages(text: string, images: string[]): AsyncIterable<SDKUserMessage> {
-  yield {
-    type: "user",
-    parent_tool_use_id: null,
-    message: {
-      role: "user",
-      content: [
-        ...images.map((data) => ({ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data } })),
-        { type: "text" as const, text },
-      ],
-    },
-  };
-}
-
 /**
  * Kurzer Claude-Aufruf ohne Werkzeuge, der genau ein JSON-Objekt liefern soll. `pick` prüft und bereinigt die Antwort.
  * Verbrauch wird unter Projekt 0 verbucht; Fehler werden als lesbare Meldung (502) zurückgegeben.
@@ -164,6 +150,7 @@ async function suggest<T>(
       options: {
         systemPrompt,
         model: config.claudeModel,
+        effort: "low", // nur ein kurzer Vorschlag – soll schnell gehen
         tools: [],
         permissionMode: "dontAsk",
         settingSources: [],
@@ -182,7 +169,7 @@ async function suggest<T>(
         usage.sessionId = m.session_id;
         usage.cumCostUsd = m.total_cost_usd;
         usage.turns = m.num_turns;
-        usage.model = Object.keys(m.modelUsage ?? {})[0] ?? config.claudeModel;
+        usage.model = mainModel(m.modelUsage);
         if (m.subtype !== "success" || m.is_error) status = "fehler";
       }
     }

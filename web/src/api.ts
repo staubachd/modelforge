@@ -124,6 +124,16 @@ export interface Message {
   error?: boolean;
 }
 
+/** Im Modell markierte Stelle; Punkt in Koordinaten des OpenSCAD-Codes. */
+export interface SpotPayload {
+  nr: number;
+  teil: string;
+  label: string;
+  punkt: number[];
+  normale: number[];
+  schnitt: boolean;
+}
+
 export interface ProjectSummary {
   id: number;
   title: string;
@@ -222,8 +232,8 @@ export const api = {
   /** Im Browser erzeugte 3MF im Projektordner auf dem NAS ablegen. */
   store3mf: (versionId: number, data: string) => call("POST", `/api/versions/${versionId}/3mf`, { data }),
 
-  chat: (id: number, message: string, currentCode?: string) =>
-    call("POST", `/api/projects/${id}/chat`, { message, currentCode }),
+  chat: (id: number, message: string, currentCode?: string, marked?: { spots: SpotPayload[]; images: string[] }) =>
+    call("POST", `/api/projects/${id}/chat`, { message, currentCode, ...marked }),
   abort: (id: number) => call("POST", `/api/projects/${id}/abort`),
   /** Neues Modell ab einer Version (ohne Angabe: neueste) – Code, Briefing, Tags und Dateien. */
   duplicateProject: (id: number, versionId?: number) =>

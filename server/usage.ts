@@ -21,6 +21,16 @@ export interface JobUsage {
 export const emptyUsage = (): JobUsage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, renders: 0 });
 
 /**
+ * Modell, das den Auftrag bearbeitet hat. Die CLI nutzt nebenbei ein kleines Hilfsmodell, und fortgesetzte Gespräche
+ * zählen auch frühere Modelle mit – der erste Eintrag wäre also oft der falsche.
+ */
+export function mainModel(modelUsage: Record<string, { costUSD?: number }> | undefined): string {
+  const used = Object.entries(modelUsage ?? {});
+  const wanted = used.find(([name]) => name.startsWith(config.claudeModel));
+  return wanted?.[0] ?? used.sort((a, b) => (b[1].costUSD ?? 0) - (a[1].costUSD ?? 0))[0]?.[0] ?? config.claudeModel;
+}
+
+/**
  * Verarbeitet ein Stream-Ereignis der Messages-API und zählt Token exakt pro API-Aufruf:
  * message_start liefert Eingabe/Cache, message_delta die (kumulative) Ausgabe der Nachricht.
  */

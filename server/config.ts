@@ -29,6 +29,14 @@ function parseVolume(s: string | undefined): [number, number, number] {
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [256, 256, 256];
 }
 
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type Effort = (typeof EFFORTS)[number];
+
+function parseEffort(s: string | undefined): Effort {
+  const v = (s || "").trim().toLowerCase();
+  return EFFORTS.find((e) => e === v) ?? "high";
+}
+
 export const config = {
   port: Number(env.PORT || 8780),
   host: env.HOST || "0.0.0.0",
@@ -41,7 +49,10 @@ export const config = {
     database: env.DB_NAME || "ai_to_3dprint",
   },
   dataDir: path.resolve(ROOT, env.DATA_DIR || "./data"),
-  claudeModel: env.CLAUDE_MODEL || undefined,
+  /** Räumliches Denken und Bildprüfung sind ab Opus 5.6 deutlich besser – darum fest statt „Standard des Abos“. */
+  claudeModel: env.CLAUDE_MODEL || "claude-opus-5-6",
+  /** Wie gründlich Claude beim Konstruieren nachdenkt (mehr = besser, aber langsamer und mehr Abo-Verbrauch). */
+  claudeEffort: parseEffort(env.CLAUDE_EFFORT),
   buildVolume: parseVolume(env.BUILD_VOLUME),
   webDist: path.join(ROOT, "dist", "web"),
   /** Arbeitsordner der Claude-CLI (bewusst außerhalb der Modell-Ablage). */

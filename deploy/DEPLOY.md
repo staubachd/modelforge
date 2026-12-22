@@ -88,6 +88,9 @@ CLAUDE_CODE_OAUTH_TOKEN=<Token aus Schritt 0>
 BUILD_VOLUME=256x256x256
 ```
 
+Optional: `CLAUDE_MODEL` (leer = `claude-opus-5-6`) und `CLAUDE_EFFORT` (`low` bis `max`, leer = `high`). Eine höhere
+Stufe arbeitet gründlicher, dauert aber länger und verbraucht mehr vom Abo-Kontingent.
+
 ## 5. Abhängigkeiten auf dem NAS installieren (SSH)
 
 Systemsteuerung → Terminal & SNMP → SSH aktivieren, dann:

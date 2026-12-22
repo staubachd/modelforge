@@ -13,6 +13,8 @@ export interface LayoutPart {
   object: string;
   stl: ArrayBuffer;
   geometry: THREE.BufferGeometry;
+  /** Verschiebung durch die Anordnung: Anzeige-Koordinate − offset = Koordinate im OpenSCAD-Code. */
+  offset?: [number, number, number];
 }
 
 export interface PlacedObject {
@@ -101,7 +103,7 @@ export function arrange<T extends LayoutPart>(parts: T[], bed: [number, number, 
     if (d.lengthSq() < 1e-12) return p;
     const geometry = p.geometry.clone();
     geometry.translate(d.x, d.y, d.z);
-    return { ...p, geometry, stl: translateStl(p.stl, d.x, d.y, d.z) };
+    return { ...p, geometry, stl: translateStl(p.stl, d.x, d.y, d.z), offset: [d.x, d.y, d.z] as [number, number, number] };
   });
   return { parts: moved, objects: objs.map((o) => ({ key: o.key, size: o.size.toArray(), plate: o.plate })), plates };
 }

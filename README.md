@@ -19,6 +19,7 @@ parameter sliders, version history and export for the **Bambu Lab X2D**.
 - Claude writes **parametric OpenSCAD code**, has it rendered, checks the images itself and makes corrections
 - **Sliders** change dimensions instantly in the browser, without Claude and without using your subscription quota
 - **Sliders on the model** ("Regler im Modell", the rightmost button above the 3D view): each slider is test-adjusted in the background; numbered markers on the model and on the sliders show what it changes, with the affected surfaces in yellow and the model at the test value in orange
+- **Point at a spot** ("Stelle zeigen", the pin button above the 3D view): click up to five places on the model and tell Claude in the conversation what should change there, for example "a 5 mm hole at 1"
 - **Export** (generated in the browser): 3MF (multi-part for multicolor models, with a filament assignable to each part), STL, SCAD, or all parts as a ZIP
 - **Separate print objects** (e.g. box + lid) are automatically arranged on one or more plates (with preview) and written to the 3MF as individual objects
 - **Library** with thumbnails, search, tags and status (draft → test print → approved → on sale)
@@ -48,7 +49,7 @@ parameter sliders, version history and export for the **Bambu Lab X2D**.
 
 Claude's main tool is `render_model`. The server sends the code to the open browser, which renders it with
 OpenSCAD (WebAssembly, Manifold backend), displays it in the viewer and returns the dimensions along with
-rendered views. Claude looks at the images and refines the model. Every successful version is saved
+rendered views, including cross-sections that show wall thicknesses and cavities. Claude looks at the images and refines the model. Every successful version is saved
 automatically. Claude can also view uploaded reference files (`show_reference`), ask clarifying questions
 (`rueckfrage`) and present several concepts to choose from (`entwuerfe_vorstellen`). All other tools (file
 access, shell, web) are disabled for Claude.
@@ -56,6 +57,10 @@ access, shell, web) are disabled for Claude.
 Usage is billed through a **Claude subscription**: the app deliberately does not pass on an
 `ANTHROPIC_API_KEY`. Instead it uses a subscription token created with `claude setup-token` (or the local
 Claude Code login). All users of an installation share the quota of that subscription.
+
+ModelForge uses Claude Opus 5.6 by default. Two optional settings in `.env` change that: `CLAUDE_MODEL` picks another
+model (for example `claude-sonnet-5-6`, which uses less of your quota), and `CLAUDE_EFFORT` sets how thoroughly Claude
+works (`low`, `medium`, `high`, `xhigh` or `max`; default `high`). Higher levels are slower and use more of your quota.
 
 ## Quick start on a PC
 

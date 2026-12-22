@@ -9,6 +9,7 @@ import { edgesFor } from "../openscad/edges";
 import { grams, INFILL } from "../openscad/printcheck";
 import type { ParamValue } from "../openscad/params";
 import type { ParamEffect } from "../openscad/paramProbe";
+import type { Spot } from "../openscad/snapshot";
 import { rich, t, tn, tx } from "../i18n";
 
 /** Ein Regler mit seiner Nummer (gleich wie im Regler-Bereich) und – sobald ausgewertet – seiner Wirkung. */
@@ -31,6 +32,18 @@ export interface ParamMapProps {
   selected: string | null;
   onHover: (name: string | null) => void;
   onSelect: (name: string | null) => void;
+}
+
+/** So viele Stellen lassen sich auf einmal markieren. */
+export const MAX_SPOTS = 5;
+
+/** „Stelle zeigen“: auf das Modell klicken und Claude im Chat sagen, was dort passieren soll. */
+export interface SpotProps {
+  on: boolean;
+  onToggle: (on: boolean) => void;
+  spots: Spot[];
+  onAdd: (spot: Omit<Spot, "nr">) => void;
+  onRemove: (nr: number) => void;
 }
 
 interface Props {
@@ -57,6 +70,7 @@ interface Props {
   overhang?: boolean;
   onOverhang?: (on: boolean) => void;
   paramMap?: ParamMapProps;
+  spotting?: SpotProps;
 }
 
 /** Blickrichtungen der Ansichts-Knöpfe (vom Modell zur Kamera). Oben minimal gekippt, sonst kippt OrbitControls. */
@@ -78,6 +92,7 @@ const ICONS: Record<string, ReactNode> = {
   overhang: <path d="M4 20h16M7 20V9h11M18 9l-4 6" />,
   section: <path d="M5 4h14v16H5zM3 13h18" />,
   measure: <path d="M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2" />,
+  spot: <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z" />,
   plate: <path d="M3 15l9 4 9-4-9-4zM3 15v2l9 4 9-4v-2" />,
   ghost: <path d="M3 8h12v12H3zM9 3h12v12" strokeDasharray="0" />,
   params: <path d="M4 6h6M14 6h6M4 12h2M10 12h10M4 18h10M18 18h2M12 4v4M8 10v4M16 16v4" />,
@@ -389,6 +404,87 @@ function RedrawOn({ value }: { value: unknown }) {
   return null;
 }
 
+/** Klick auf das Modell: Punkt, Flächenrichtung (zum Betrachter) und getroffene Geometrie. */
+interface Pick {
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  geometry: THREE.BufferGeometry;
+}
+
+/** Meldet Klicks auf sichtbare Flächen des Modells; Drehen und Verschieben der Ansicht zählt nicht. */
+function usePick(pickRoot: RefObject<THREE.Group | null>, planes: THREE.Plane[], onPick: (p: Pick) => void) {
+  const { camera, gl } = useThree();
+  const latest = useRef(onPick);
+  latest.current = onPick;
+  useEffect(() => {
+    const el = gl.domElement;
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
+    const onUp = (e: PointerEvent) => {
+      if (!down || !pickRoot.current || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
+      const r = el.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, camera);
+      // Nur sichtbare Flächen: weggeschnittene Bereiche überspringen, Kantenlinien ignorieren.
+      const hit = ray
+        .intersectObject(pickRoot.current, true)
+        .find((i) => (i.object as THREE.Mesh).isMesh && planes.every((p) => p.distanceToPoint(i.point) >= -1e-3));
+      if (!hit) return;
+      const point = hit.point.clone();
+      const normal = hit.face!.normal.clone();
+      // Rückseite getroffen = Klick auf die gefärbte Schnittfläche: Gemeint ist der Punkt in der Schnittebene.
+      if (normal.dot(ray.ray.direction) > 0 && planes[0]) {
+        if (!ray.ray.intersectPlane(planes[0], point)) return;
+        normal.copy(planes[0].normal).negate();
+      }
+      latest.current({ point, normal, geometry: (hit.object as THREE.Mesh).geometry });
+    };
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointerup", onUp);
+    return () => {
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointerup", onUp);
+    };
+  }, [camera, gl, planes, pickRoot]);
+}
+
+/** Stellen für Claude markieren: jeder Klick setzt eine Nummer. */
+function SpotPick({ pickRoot, planes, parts, onAdd }: { pickRoot: RefObject<THREE.Group | null>; planes: THREE.Plane[]; parts: RenderedPart[]; onAdd: SpotProps["onAdd"] }) {
+  usePick(pickRoot, planes, ({ point, normal, geometry }) => {
+    const p = parts.find((x) => x.geometry === geometry);
+    if (!p) return;
+    const plane = planes[0];
+    onAdd({
+      point,
+      normal,
+      part: { name: p.name, label: p.label, object: p.object, offset: p.offset },
+      cut: plane && { normal: plane.normal.clone(), constant: plane.constant },
+    });
+  });
+  return null;
+}
+
+function SpotMarks({ spots, dot, onRemove }: { spots: Spot[]; dot: number; onRemove: (nr: number) => void }) {
+  return (
+    <group renderOrder={10}>
+      {spots.map((s) => (
+        <group key={s.nr} position={s.point}>
+          <mesh>
+            <sphereGeometry args={[dot, 16, 12]} />
+            <meshBasicMaterial color="#5dbdc9" depthTest={false} />
+          </mesh>
+          <Html zIndexRange={[29, 10]}>
+            <button className="spot-dot" onClick={() => onRemove(s.nr)} title={t("Markierung {nr} entfernen", { nr: s.nr })}>
+              {s.nr}
+            </button>
+          </Html>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 /** Messen: zwei Klicks auf das Modell → Abstand. Ein dritter Klick beginnt neu. */
 function Measure({
   pickRoot,
@@ -403,33 +499,7 @@ function Measure({
   setPoints: Dispatch<SetStateAction<THREE.Vector3[]>>;
   dot: number;
 }) {
-  const { camera, gl } = useThree();
-  useEffect(() => {
-    const el = gl.domElement;
-    let down: { x: number; y: number } | null = null;
-    const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
-    const onUp = (e: PointerEvent) => {
-      // Drehen/Verschieben der Ansicht ist kein Messklick.
-      if (!down || !pickRoot.current || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
-      const r = el.getBoundingClientRect();
-      const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(ndc, camera);
-      // Nur sichtbare Flächen: weggeschnittene Bereiche überspringen, Kantenlinien ignorieren.
-      const hit = ray
-        .intersectObject(pickRoot.current, true)
-        .find((i) => (i.object as THREE.Mesh).isMesh && planes.every((p) => p.distanceToPoint(i.point) >= -1e-3));
-      if (!hit) return;
-      const p = hit.point.clone();
-      setPoints((ps) => (ps.length >= 2 ? [p] : [...ps, p]));
-    };
-    el.addEventListener("pointerdown", onDown);
-    el.addEventListener("pointerup", onUp);
-    return () => {
-      el.removeEventListener("pointerdown", onDown);
-      el.removeEventListener("pointerup", onUp);
-    };
-  }, [camera, gl, planes, pickRoot, setPoints]);
+  usePick(pickRoot, planes, ({ point }) => setPoints((ps) => (ps.length >= 2 ? [point] : [...ps, point])));
 
   const [a, b] = points;
   const fmt = (n: number) => n.toFixed(2).replace(".", ",");
@@ -478,6 +548,7 @@ export default function Viewer({
   overhang: overhangProp,
   onOverhang,
   paramMap,
+  spotting,
 }: Props) {
   const ghostStats = useMemo<ModelStats | undefined>(() => {
     if (!ghost) return undefined;
@@ -534,15 +605,33 @@ export default function Viewer({
     return () => window.removeEventListener("keydown", onKey);
   }, [measuring]);
 
+  const spotOn = !!spotting?.on && hasModel;
+  const spots = spotting?.spots ?? [];
+  const toggleSpots = (on: boolean) => {
+    if (on) {
+      setMeasuring(false);
+      setPoints([]);
+    }
+    spotting?.onToggle(on);
+  };
+  const stopSpots = useRef(toggleSpots);
+  stopSpots.current = toggleSpots;
+  useEffect(() => {
+    if (!spotOn) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && stopSpots.current(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [spotOn]);
+
   const startSection = (axis: Axis) => stats && setSection({ axis, pos: (stats.min[axis] + stats.max[axis]) / 2 });
   const radius = stats ? Math.max(Math.hypot(...stats.size) / 2, 5) : 50;
 
   const pmOn = !!paramMap?.on && hasModel;
   const pmEffect = pmOn ? paramMap!.marks.find((m) => m.name === paramMap!.active)?.effect : undefined;
-  const hasNotes = (!!section && !!stats) || measuring || (!!ghost && ghostVisible) || overhang || pmOn;
+  const hasNotes = (!!section && !!stats) || measuring || (!!ghost && ghostVisible) || overhang || pmOn || spotOn;
 
   return (
-    <div className={`stage ${measuring ? "measuring" : ""}`}>
+    <div className={`stage ${measuring || spotOn ? "measuring" : ""}`}>
       {/* Leiste über der 3D-Ansicht: Maße und Status links, Ansicht rechts – nichts davon liegt über dem Modell */}
       <div className="stage-bar">
         <div className="stage-info">
@@ -625,6 +714,7 @@ export default function Viewer({
             aria-label={t("Messen")}
             disabled={!hasModel}
             onClick={() => {
+              if (!measuring && spotOn) toggleSpots(false);
               setMeasuring(!measuring);
               setPoints([]);
             }}
@@ -632,6 +722,18 @@ export default function Viewer({
           >
             <Icon name="measure" />
           </button>
+          {spotting && (
+            <button
+              className={spotOn ? "on spot-on" : ""}
+              aria-pressed={spotOn}
+              aria-label={t("Stelle zeigen")}
+              disabled={!hasModel}
+              onClick={() => toggleSpots(!spotOn)}
+              title={t("Stelle zeigen: auf das Modell klicken und Claude im Gespräch sagen, was dort anders werden soll (Esc beendet)")}
+            >
+              <Icon name="spot" />
+            </button>
+          )}
           <button
             className={plateMode === "solid" ? "on" : plateMode === "glass" ? "half" : ""}
             aria-label={t("Druckbett: {state}", { state: plateMode === "solid" ? t("an") : plateMode === "glass" ? t("durchsichtig") : t("aus") })}
@@ -689,6 +791,15 @@ export default function Viewer({
             </div>
           )}
           {measuring && <span className="tb-note">{points.length < 2 ? t("Punkt {nr} anklicken …", { nr: points.length + 1 }) : t("Klicken für neue Messung, Esc beendet")}</span>}
+          {spotOn && (
+            <span className="tb-note">
+              {spots.length >= MAX_SPOTS
+                ? t("Höchstens {n} Stellen auf einmal", { n: MAX_SPOTS })
+                : spots.length
+                  ? t("Weitere Stelle anklicken oder links schreiben, was dort anders werden soll")
+                  : t("Stelle am Modell anklicken")}
+            </span>
+          )}
           {ghost && ghostVisible && <span className="tb-note ghost">{t("{ghostLabel} eingeblendet (orange)", { ghostLabel })}</span>}
           {overhang && <span className="tb-note overhang">{t("Rot: Überhang über 45° (braucht ggf. Stützen)")}</span>}
           {pmOn && <ParamNote map={paramMap!} />}
@@ -743,6 +854,8 @@ export default function Viewer({
             {pmEffect?.status === "ok" && <ParamHighlight effect={pmEffect} />}
             {pmOn && <ParamMarkers map={paramMap!} />}
             {measuring && <Measure pickRoot={pickRoot} planes={planes} points={points} setPoints={setPoints} dot={radius * 0.012} />}
+            {spotOn && <SpotPick pickRoot={pickRoot} planes={planes} parts={parts} onAdd={spotting!.onAdd} />}
+            {spots.length > 0 && <SpotMarks spots={spots} dot={radius * 0.012} onRemove={spotting!.onRemove} />}
             <OrbitControls makeDefault enableDamping dampingFactor={0.12} />
             <CameraFit
               stats={parts.length ? stats : (ghostStats ?? stats)}

@@ -11,11 +11,12 @@ import {
   type RenderedPart,
   type RenderOutput,
 } from "../openscad/render";
-import { modelImages, snapshots, VIEWS } from "../openscad/snapshot";
+import { modelImages, snapshots, spotImages, VIEWS, type Cut, type Spot } from "../openscad/snapshot";
+import { overhangArea } from "../openscad/printcheck";
 import { build3mf, exportBase, groupObjects, mergeStl, saveFile, slug } from "../openscad/export";
 import { strToU8, zipSync, type Zippable } from "fflate";
 import { parseParams, parseParts, setParam, type Param, type ParamValue } from "../openscad/params";
-import Viewer, { type ParamMapProps } from "./Viewer";
+import Viewer, { MAX_SPOTS, type ParamMapProps } from "./Viewer";
 import { useParamProbe } from "./useParamProbe";
 import PrintCheck from "./PrintCheck";
 import SplitButton from "./SplitButton";
@@ -80,6 +81,23 @@ function setJobMine(id: number, mine: boolean) {
   }
 }
 
+/** Markierte Stellen für Claude: Koordinaten wie im Code (ohne die Anordnung auf Platten) und Bilder mit Nummern. */
+function markedPayload(parts: RenderedPart[], spots: Spot[]) {
+  const several = parts.length > 1;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return {
+    spots: spots.map((s) => ({
+      nr: s.nr,
+      teil: several ? s.part.name : "",
+      label: several ? s.part.label : "",
+      punkt: s.point.toArray().map((n, i) => round(n - (s.part.offset?.[i] ?? 0))),
+      normale: s.normal.toArray().map(round),
+      schnitt: !!s.cut,
+    })),
+    images: spotImages(parts, spots),
+  };
+}
+
 interface Props {
   id: number;
   buildVolume: [number, number, number];
@@ -133,6 +151,9 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
   // Dauer des letzten echten Renders – bei schnellen Modellen rendern die Regler schon beim Ziehen.
   const [lastMs, setLastMs] = useState<number | null>(null);
   const [fitKey, setFitKey] = useState(0);
+  // „Stelle zeigen“: markierte Stellen gehen mit der nächsten Nachricht an Claude.
+  const [spotMode, setSpotMode] = useState(false);
+  const [spots, setSpots] = useState<Spot[]>([]);
   // Beim Öffnen wird nicht automatisch gerendert – bis zum ersten Render zeigt der Viewer Bild + Button.
   const [needsRender, setNeedsRender] = useState(false);
   const lastRender = useRef<{ code: string; out: RenderOutput } | null>(null);
@@ -224,6 +245,8 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
   const paramMarks: ParamMarks | undefined = paramMapOn
     ? { nr: paramNr, effects: probe.effects, active: paramActive, selected: paramPick, onHover: setParamHover, onSelect: setParamPick }
     : undefined;
+  // Anderes Modell oder geänderter Code: Die Markierungen lägen sonst an falschen Stellen.
+  useEffect(() => setSpots((s) => (s.length ? [] : s)), [parts, code]);
   const dirty = code.trim() !== shown.code.trim();
   const bedRef = useRef(buildVolume);
   bedRef.current = buildVolume;
@@ -323,7 +346,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
     const active = new Set<string>(); // Render-Aufträge, die dieser Tab gerade bearbeitet
     const done = new Set<string>(); // von irgendeinem Browser bereits erledigt
 
-    const handleRender = async (reqId: string, src: string) => {
+    const handleRender = async (reqId: string, src: string, cuts?: Cut[]) => {
       if (active.has(reqId) || done.has(reqId)) return;
       active.add(reqId);
       try {
@@ -342,13 +365,17 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
         setCode(src);
         const out = await display(src, { label: t("Rendere Claudes Entwurf …") });
         const ghostNow = visibleGhost.current;
-        const body = out.ok
+        const shots = out.ok ? modelImages(out.parts, out.stats, ghostNow?.geometry, cuts) : null;
+        const body = shots
           ? {
               ok: true,
               log: out.log.slice(-200),
               stats: out.stats,
               parts: out.parts.map(partPayload),
-              images: modelImages(out.parts, out.stats, ghostNow?.geometry),
+              images: shots.images,
+              imageLabels: shots.labels,
+              notes: shots.notes,
+              overhang: overhangArea(out.parts),
               ghost: ghostNow?.name,
             }
           : { ok: false, error: out.error, log: out.log.slice(-200) };
@@ -414,7 +441,7 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
           break;
         }
         case "render_request":
-          void handleRender(ev.reqId, ev.code);
+          void handleRender(ev.reqId, ev.code, ev.cuts);
           break;
         case "usage":
           addMsg({ id: `u${Date.now()}`, role: "usage", content: ev.text, createdAt: Date.now() });
@@ -441,7 +468,9 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
     try {
       sentCode.current = codeRef.current;
       setJobMine(id, true);
-      await api.chat(id, text, codeRef.current || undefined);
+      await api.chat(id, text, codeRef.current || undefined, spots.length ? markedPayload(parts, spots) : undefined);
+      setSpots([]);
+      setSpotMode(false);
       return true;
     } catch (e: any) {
       setJobMine(id, false);
@@ -449,6 +478,9 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
       return false;
     }
   };
+
+  /** Markierung entfernen; die übrigen werden neu durchgezählt. */
+  const removeSpot = (nr: number) => setSpots((all) => all.filter((s) => s.nr !== nr).map((s, i) => ({ ...s, nr: i + 1 })));
 
   const newSession = async () => {
     if (!confirm(t("Neues Gespräch beginnen?\n\nClaude vergisst den bisherigen Verlauf und startet beim nächsten Auftrag mit Briefing, Dateiliste und aktuellem Code. Der Chat bleibt hier sichtbar.")))
@@ -931,6 +963,8 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
                   setUploadFile(f);
                 }}
                 onNewSession={() => void newSession()}
+                spots={spots.map((s) => ({ nr: s.nr, label: parts.length > 1 ? tx(s.part.label) : "" }))}
+                onRemoveSpot={removeSpot}
               />
             )}
             {tab === "code" && <CodeEditor code={code} onChange={setCode} onRender={() => void display(codeRef.current, { preview: true })} diagnostics={diagnostics} />}
@@ -1017,6 +1051,16 @@ export default function ProjectView({ id, buildVolume, back, onTitle }: Props) {
           overhang={overhangShown}
           onOverhang={setOverhangShown}
           paramMap={params.length ? paramMap : undefined}
+          spotting={{
+            on: spotMode,
+            onToggle: (on) => {
+              setSpotMode(on);
+              if (on) setTab("chat"); // dort steht, was mitgeschickt wird
+            },
+            spots,
+            onAdd: (s) => setSpots((all) => (all.length >= MAX_SPOTS ? all : [...all, { ...s, nr: all.length + 1 }])),
+            onRemove: removeSpot,
+          }}
           pending={
             needsRender
               ? {

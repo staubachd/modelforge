@@ -14,6 +14,8 @@ export interface RenderedPart {
   object: string;
   stl: ArrayBuffer;
   geometry: THREE.BufferGeometry;
+  /** Verschiebung durch die Anordnung auf Platten (fehlt = nicht verschoben), siehe layout.ts. */
+  offset?: [number, number, number];
 }
 
 export interface ModelStats {

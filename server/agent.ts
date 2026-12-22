@@ -10,7 +10,8 @@ import { addMessage, createVersion, getProject, type PartInput } from "./project
 import { systemPrompt } from "./prompt.js";
 import { fontSpec, listFonts } from "./fonts.js";
 import type { Lang } from "./settings.js";
-import { emptyUsage, recordJob, recordRateLimit, trackStreamEvent } from "./usage.js";
+import { emptyUsage, mainModel, recordJob, recordRateLimit, trackStreamEvent } from "./usage.js";
+import { withImages } from "./images.js";
 import { isPhoto, isVector, projectRefs, readRefImages, REF_IMAGE_VIEWS, type RefRow } from "./refs.js";
 
 /** Ergebnis eines Renders im Browser. */
@@ -31,12 +32,35 @@ interface RenderResult {
   };
   parts?: PartInput[];
   images?: string[]; // base64 PNG
+  imageLabels?: string[]; // was auf dem jeweiligen Bild zu sehen ist
+  notes?: string[]; // z. B. nicht ausführbare Schnitte
+  overhang?: number; // Überhangfläche über 45° in mm²
   ghost?: string; // Name der Referenz, die in den Bildern eingeblendet ist
 }
+
+/** Von Claude gewünschter Schnitt durch das Modell (Koordinaten wie im Code). */
+const Cut = z.object({
+  achse: z.enum(["x", "y", "z"]).describe("Achse, zu der die Schnittebene senkrecht steht"),
+  position: z.number().describe("Lage auf dieser Achse in mm, in den Koordinaten deines Codes"),
+  objekt: z.string().max(80).optional().describe("Nur bei getrennten Druckobjekten: Name aus @objekt"),
+});
+type Cut = z.infer<typeof Cut>;
+
+/** Vom Nutzer im 3D-Modell markierte Stellen („Stelle zeigen“) mit Bildern: Übersicht, dann je Stelle eins. */
+const vec3 = z.array(z.number()).length(3);
+const Marked = z.object({
+  spots: z
+    .array(z.object({ nr: z.number().int().min(1).max(5), teil: z.string().max(80), label: z.string().max(120), punkt: vec3, normale: vec3, schnitt: z.boolean() }))
+    .min(1)
+    .max(5),
+  images: z.array(z.string().max(4_000_000).regex(/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/)).max(6),
+});
+type Marked = z.infer<typeof Marked>;
 
 interface PendingRender {
   reqId: string;
   code: string;
+  cuts?: Cut[];
   resolve: (r: RenderResult) => void;
   timer: NodeJS.Timeout;
 }
@@ -86,7 +110,7 @@ function setStatus(projectId: number, status: string) {
 }
 
 /** Schickt Code an den/die geöffneten Browser und wartet auf das Ergebnis. */
-function requestRender(projectId: number, code: string): Promise<RenderResult> {
+function requestRender(projectId: number, code: string, cuts?: Cut[]): Promise<RenderResult> {
   const h = hub(projectId);
   return new Promise((resolve) => {
     const reqId = crypto.randomUUID();
@@ -99,6 +123,7 @@ function requestRender(projectId: number, code: string): Promise<RenderResult> {
     const p: PendingRender = {
       reqId,
       code,
+      cuts,
       resolve: finish,
       timer: setTimeout(
         () => finish({ ok: false, error: "Zeitüberschreitung: Kein geöffneter Browser hat das Modell gerendert." }),
@@ -108,7 +133,7 @@ function requestRender(projectId: number, code: string): Promise<RenderResult> {
     h.pending.set(reqId, p);
     pendingById.set(reqId, { projectId, pending: p });
     if (h.clients.size === 0) setStatus(projectId, "Warte auf geöffnetes Projekt im Browser zum Rendern …");
-    broadcast(projectId, { type: "render_request", reqId, code });
+    broadcast(projectId, { type: "render_request", reqId, code, cuts });
   });
 }
 
@@ -132,6 +157,9 @@ function warnings(stats: RenderResult["stats"]): string[] {
   if (Math.abs(stats.min[2]) > 0.01) w.push(`Unterseite liegt bei z = ${stats.min[2].toFixed(2)} mm statt auf z = 0.`);
   return w;
 }
+
+/** Kleinere Überhangflächen (mm²) sind Fasen-Reste – gleicher Wert wie OVERHANG_MIN_MM2 in web/src/openscad/printcheck.ts. */
+const OVERHANG_MIN_MM2 = 50;
 
 const fmtTokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} Mio.` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : String(n));
 const fmt = (v: number[]) => v.map((n) => n.toFixed(1)).join(" × ") + " mm";
@@ -177,6 +205,31 @@ function refsBlock(refs: RefRow[]) {
   return parts.join("\n");
 }
 
+/** Beschreibung der markierten Stellen; die Bilder dazu stehen in derselben Nachricht. */
+function markedBlock(marked: Marked) {
+  const side = ([x, y, z]: number[]) => {
+    const [ax, ay, az] = [x, y, z].map(Math.abs);
+    if (Math.max(ax, ay, az) < 0.9) return "schräge oder gewölbte Fläche";
+    if (az >= ax && az >= ay) return z > 0 ? "Fläche zeigt nach oben" : "Fläche zeigt nach unten";
+    if (ay >= ax) return y > 0 ? "Fläche zeigt nach hinten (+Y)" : "Fläche zeigt nach vorne (−Y)";
+    return x > 0 ? "Fläche zeigt nach rechts (+X)" : "Fläche zeigt nach links (−X)";
+  };
+  return [
+    "## Markierte Stellen",
+    "Der Nutzer hat im aktuellen 3D-Modell Stellen angeklickt; Nummern im Auftrag beziehen sich darauf. Koordinaten in mm wie in deinem Code" +
+      (marked.spots.some((s) => s.teil) ? " (bei getrennten Druckobjekten: im jeweiligen Teil, ohne die Anordnung auf der Platte):" : ":"),
+    ...marked.spots.map(
+      (s) =>
+        `- Stelle ${s.nr}: ${s.teil ? `Teil \`${s.teil}\` („${s.label}“), ` : ""}Punkt [${s.punkt.join(", ")}], ` +
+        (s.schnitt && Math.max(...s.normale.map(Math.abs)) > 0.999 ? "bei aktiver Schnittansicht angeklickt (evtl. im Inneren), " : "") +
+        `Flächennormale [${s.normale.join(", ")}] – ${side(s.normale)}`,
+    ),
+    marked.images.length ? "Bilder in dieser Nachricht: zuerst eine Übersicht mit allen Nummern (gestrichelter Ring = von dort verdeckt), dann jede Stelle aus der Nähe." : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 function buildPrompt(
   project: any,
   h: Hub,
@@ -186,6 +239,7 @@ function buildPrompt(
   resumed: boolean,
   refs: RefRow[],
   fonts: string[],
+  marked?: Marked,
 ) {
   const parts: string[] = [];
   const briefing = (project.briefing ?? "").trim();
@@ -208,6 +262,7 @@ function buildPrompt(
     if (briefing) parts.push(`## Projekt-Briefing\n${briefing}`);
     parts.push(`## Projekt\n${project.title}`);
     if (latestCode) parts.push(`## Aktueller Stand des Modells\n\`\`\`openscad\n${currentCode ?? latestCode}\n\`\`\``);
+    if (marked) parts.push(markedBlock(marked));
     parts.push(`## Auftrag\n${message}`);
   } else {
     if (h.briefingSent !== undefined && briefing !== h.briefingSent)
@@ -216,7 +271,8 @@ function buildPrompt(
       parts.push(
         `(Hinweis: Der Nutzer hat den Code seit der letzten Version selbst geändert – Regler oder Editor. Arbeite mit diesem Stand weiter:)\n\`\`\`openscad\n${currentCode}\n\`\`\``,
       );
-    parts.push(message);
+    if (marked) parts.push(markedBlock(marked), `## Auftrag\n${message}`);
+    else parts.push(message);
   }
   h.briefingSent = briefing;
   return parts.join("\n\n");
@@ -294,9 +350,9 @@ async function showReference(projectId: number, name: string) {
 }
 
 /** Werkzeug render_model: im Browser rendern lassen, als Version speichern, Ergebnis für Claude aufbereiten. */
-export async function renderAndStore(projectId: number, userId: number, scad_code: string, change_note?: string) {
+export async function renderAndStore(projectId: number, userId: number, scad_code: string, change_note?: string, cuts?: Cut[]) {
   setStatus(projectId, "Modell wird gerendert …");
-  const r = await requestRender(projectId, scad_code);
+  const r = await requestRender(projectId, scad_code, cuts);
   setStatus(projectId, "Claude prüft das Ergebnis …");
   if (!r.ok || !r.parts?.length || !r.stats) {
     const log = (r.log ?? [])
@@ -345,14 +401,17 @@ export async function renderAndStore(projectId: number, userId: number, scad_cod
     r.parts.length > 1 ? `Teile: ${r.parts.map((p) => p.label ?? p.name).join(", ")}` : "",
     w.length ? `WARNUNGEN:\n- ${w.join("\n- ")}` : "",
     logWarn.length ? `OpenSCAD-Meldungen:\n${logWarn.join("\n")}` : "",
-    r.images && r.images.length >= 3
-      ? "Bilder: 1) Schrägansicht von vorne rechts oben, 2) Ansicht von hinten links oben, " +
-        (plates > 1
-          ? `ab 3) je Druckplatte ein Blatt mit maßstäblichen Ansichten (oben, vorne, rechts, unten), Platte 1 bis ${r.images.length - 2}`
-          : "3) maßstäbliche Ansichten (oben, vorne, rechts, unten)") +
-        "; Maßstabsbalken in jeder Ansicht, Raster 10 mm." +
+    (r.overhang ?? 0) >= OVERHANG_MIN_MM2
+      ? `Überhang: ${Math.round(r.overhang!)} mm² Fläche zeigen steiler als 45° nach unten, ohne auf dem Bett zu liegen. Prüfe, ob das ` +
+        "ohne Stützen druckbar ist (kurze Brücken sind in Ordnung), und nenne nötige Stützen in der Zusammenfassung."
+      : "",
+    r.notes?.length ? `Hinweise:\n- ${r.notes.slice(0, 6).map((n) => String(n).slice(0, 300)).join("\n- ")}` : "",
+    r.images?.length
+      ? `Bilder: ${r.images.map((_, i) => `${i + 1}) ${String(r.imageLabels?.[i] ?? "Ansicht").slice(0, 160)}`).join("; ")}. ` +
+        "Maßstabsbalken in jeder maßstäblichen Ansicht, Raster 10 mm. In den Schnitten ist geschnittenes Material farbig gefüllt " +
+        "(je Teil eine eigene Farbe), Hohlräume bleiben offen; die Lage steht in den Koordinaten deines Codes dabei." +
         (r.ghost ? ` Orange, halbtransparent zum Vergleich eingeblendet: ${String(r.ghost).slice(0, 80)}.` : "")
-      : "Bilder: 1) Schrägansicht von vorne rechts oben, 2) Ansicht von hinten links oben.",
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -408,7 +467,7 @@ async function presentDrafts(projectId: number, entwuerfe: z.infer<typeof Draft>
 }
 
 /** `job` ist bereits in `hub.job` eingetragen (siehe Chat-Route) und wird am Ende in jedem Fall freigegeben. */
-async function runJob(projectId: number, job: Job, userId: number, lang: Lang, message: string, currentCode?: string) {
+async function runJob(projectId: number, job: Job, userId: number, lang: Lang, message: string, currentCode?: string, marked?: Marked) {
   const h = hub(projectId);
   const usage = emptyUsage();
   const startedAt = Date.now();
@@ -425,14 +484,19 @@ async function runJob(projectId: number, job: Job, userId: number, lang: Lang, m
     tools: [
       tool(
         "render_model",
-        "Rendert vollständigen OpenSCAD-Code zu einem 3D-Modell. Liefert Maße, Volumen, Warnungen und Bilder (Schrägansichten und maßstäbliche Ansichten oben/vorne/rechts/unten). Jede erfolgreiche Fassung wird als Version gespeichert und dem Nutzer angezeigt.",
+        "Rendert vollständigen OpenSCAD-Code zu einem 3D-Modell. Liefert Maße, Volumen, Warnungen und Bilder (Schrägansichten, maßstäbliche Ansichten oben/vorne/rechts/unten und Schnitte durch das Innere). Jede erfolgreiche Fassung wird als Version gespeichert und dem Nutzer angezeigt.",
         {
           scad_code: z.string().describe("Vollständiger OpenSCAD-Quellcode der ganzen Datei"),
           change_note: z.string().optional().describe("Kurz: was wurde gegenüber der vorigen Fassung geändert"),
+          schnitte: z
+            .array(Cut)
+            .max(3)
+            .optional()
+            .describe("Zusätzliche Schnitte an bestimmten Stellen, z. B. durch ein Schraubenloch oder eine Rastnase. Schnitte durch die Mitte gibt es immer."),
         },
-        ({ scad_code, change_note }) => {
+        ({ scad_code, change_note, schnitte }) => {
           usage.renders++;
-          return renderAndStore(projectId, userId, scad_code, change_note);
+          return renderAndStore(projectId, userId, scad_code, change_note, schnitte);
         },
       ),
       tool(
@@ -465,12 +529,13 @@ async function runJob(projectId: number, job: Job, userId: number, lang: Lang, m
 
   const run = async (resume: string | undefined) => {
     const fonts = (await listFonts()).map(fontSpec);
-    const prompt = buildPrompt(project, h, message, currentCode, latest?.scad_code, !!resume, await projectRefs(projectId), fonts);
+    const prompt = buildPrompt(project, h, message, currentCode, latest?.scad_code, !!resume, await projectRefs(projectId), fonts, marked);
     const q = query({
-      prompt,
+      prompt: marked?.images.length ? withImages(prompt, marked.images, "image/png") : prompt,
       options: {
         systemPrompt: systemPrompt(fonts, lang),
         model: config.claudeModel,
+        effort: config.claudeEffort,
         tools: [],
         mcpServers: { cad },
         allowedTools: ["mcp__cad__render_model", "mcp__cad__show_reference", "mcp__cad__rueckfrage", "mcp__cad__entwuerfe_vorstellen"],
@@ -519,7 +584,7 @@ async function runJob(projectId: number, job: Job, userId: number, lang: Lang, m
         usage.sessionId = m.session_id;
         usage.cumCostUsd = m.total_cost_usd;
         usage.turns = (usage.turns ?? 0) + m.num_turns;
-        usage.model = Object.keys(m.modelUsage ?? {})[0] ?? config.claudeModel;
+        usage.model = mainModel(m.modelUsage);
         if (authError || m.subtype !== "success" || m.is_error) {
           const reason = authError
             ? AUTH_HINT
@@ -578,6 +643,8 @@ async function runJob(projectId: number, job: Job, userId: number, lang: Lang, m
   }
 }
 
+const SPOTS_LINE: Record<Lang, string> = { de: "Markierte Stellen", ro: "Locuri marcate" };
+
 export function registerAgentRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/api/projects/:id/events", (req, reply) => {
     const projectId = Number(req.params.id);
@@ -601,7 +668,7 @@ export function registerAgentRoutes(app: FastifyInstance) {
       })}\n\n`,
     );
     for (const p of h.pending.values())
-      reply.raw.write(`data: ${JSON.stringify({ type: "render_request", reqId: p.reqId, code: p.code })}\n\n`);
+      reply.raw.write(`data: ${JSON.stringify({ type: "render_request", reqId: p.reqId, code: p.code, cuts: p.cuts })}\n\n`);
     if (h.pending.size && h.job) setStatus(projectId, "Modell wird gerendert …");
     const ping = setInterval(() => reply.raw.write(": ping\n\n"), 25_000);
     req.raw.on("close", () => {
@@ -610,12 +677,18 @@ export function registerAgentRoutes(app: FastifyInstance) {
     });
   });
 
-  app.post<{ Params: { id: string }; Body: { message: string; currentCode?: string } }>(
+  app.post<{ Params: { id: string }; Body: { message: string; currentCode?: string; spots?: unknown; images?: unknown } }>(
     "/api/projects/:id/chat",
     async (req, reply) => {
       const projectId = Number(req.params.id);
       const message = String(req.body?.message ?? "").trim();
       if (!message) return reply.code(400).send({ error: "Nachricht fehlt" });
+      let marked: Marked | undefined;
+      if (req.body.spots) {
+        const m = Marked.safeParse({ spots: req.body.spots, images: req.body.images ?? [] });
+        if (!m.success) return reply.code(400).send({ error: "Markierte Stellen sind ungültig" });
+        marked = m.data;
+      }
       if (!(await getProject(projectId))) return reply.code(404).send({ error: "Projekt nicht gefunden" });
       const h = hub(projectId);
       if (h.job) return reply.code(409).send({ error: "Claude arbeitet bereits an diesem Projekt" });
@@ -623,13 +696,15 @@ export function registerAgentRoutes(app: FastifyInstance) {
       const job: Job = { abort: new AbortController(), status: "Claude denkt nach …", partialText: "" };
       h.job = job;
       try {
-        const id = await addMessage(projectId, "user", message, req.user!.id);
-        broadcast(projectId, { type: "user", id, text: message, userName: req.user!.name });
+        // Die Bilder bekommt nur Claude; im Chat steht, welche Stellen gemeint waren.
+        const text = marked ? `${message}\n\n${SPOTS_LINE[req.user!.lang]}: ${marked.spots.map((s) => (s.label ? `${s.nr} (${s.label})` : s.nr)).join(", ")}` : message;
+        const id = await addMessage(projectId, "user", text, req.user!.id);
+        broadcast(projectId, { type: "user", id, text, userName: req.user!.name });
       } catch (e) {
         h.job = undefined;
         throw e;
       }
-      void runJob(projectId, job, req.user!.id, req.user!.lang, message, req.body.currentCode).catch((e) => {
+      void runJob(projectId, job, req.user!.id, req.user!.lang, message, req.body.currentCode, marked).catch((e) => {
         console.error("Claude-Job fehlgeschlagen:", e);
         if (h.job === job) h.job = undefined;
       });
