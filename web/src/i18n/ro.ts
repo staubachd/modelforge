@@ -326,7 +326,6 @@ export const ro: Dict = {
   "Schließen": "Închide",
   "Anlegen": "Adaugă",
   "Optionen": "Opțiuni",
-  "MainForge – zur Startseite": "MainForge – la pagina de start",
   "{crumb} – ModelForge": "{crumb} – ModelForge",
   "Lade …": "Se încarcă …",
   "Modelle": "Modele",

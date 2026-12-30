@@ -79,6 +79,10 @@ You create the first user when you open the app for the first time. For developm
 
 Never commit your `.env` file: it contains your Claude token. It is already listed in `.gitignore`.
 
+You can add your own buttons at the top right of the app, for example a link to your own start page: put the HTML in
+`instance/toolbar.html`. `{host}` in it becomes the host name the app was opened under. The folder is git-ignored, so it
+stays on your machine.
+
 Installation on a Synology NAS: **[deploy/DEPLOY.md](deploy/DEPLOY.md)** (in German).
 
 ## On a Mac

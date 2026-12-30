@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { config } from "./config.js";
+import { config, localToolbar } from "./config.js";
 import { db } from "./db.js";
 import { isLang, type Lang } from "./settings.js";
 
@@ -84,11 +84,13 @@ export function registerAuth(app: FastifyInstance) {
   // Enthält die Benutzerliste, damit die Anmeldeseite sie zur Auswahl anbieten kann.
   app.get("/api/status", async (req) => {
     const users = await listUsers();
+    const user = (await userFromRequest(req)) ?? null;
     return {
       setupNeeded: users.length === 0,
-      user: (await userFromRequest(req)) ?? null,
+      user,
       users,
       buildVolume: config.buildVolume,
+      toolbar: user ? localToolbar() : "",
     };
   });
 

@@ -58,3 +58,15 @@ export const config = {
   /** Arbeitsordner der Claude-CLI (bewusst außerhalb der Modell-Ablage). */
   agentDir: path.join(ROOT, "agent-workspace"),
 };
+
+/** Eigene Knöpfe oben rechts, die nur zu dieser Installation gehören (z. B. Link zur eigenen Startseite).
+ *  instance/ steht in .gitignore und wird nie veröffentlicht. Bei jeder Abfrage frisch gelesen. */
+export function localToolbar(): string {
+  const file = path.join(ROOT, "instance", "toolbar.html");
+  try {
+    return fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").trim();
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.warn(`${file} ist nicht lesbar und wird ausgelassen:`, e);
+    return "";
+  }
+}

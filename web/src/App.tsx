@@ -135,21 +135,11 @@ function OptionsMenu({ items, active }: { items: [string, () => void][]; active:
   );
 }
 
-/** Zurück zur MainForge-Startseite – nur deren Favicon. MainForge liegt auf der Web Station
- *  (Port 80) desselben NAS, egal unter welchem Namen oder welcher IP diese Seite geöffnet wurde. */
-function MainForgeLink() {
-  const href = `${window.location.protocol}//${window.location.hostname}/mainforge/`;
-  return (
-    <a className="mf-link" href={href} title="MainForge" aria-label={t("MainForge – zur Startseite")}>
-      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="3" fill="#201e1d" />
-        <rect x="5" y="5" width="10" height="10" fill="#ec3013" />
-        <rect x="17" y="5" width="10" height="10" fill="#f3f2f2" />
-        <rect x="5" y="17" width="10" height="10" fill="#f3f2f2" />
-        <rect x="17" y="17" width="10" height="10" fill="#f3f2f2" />
-      </svg>
-    </a>
-  );
+/** Eigene Knöpfe dieser Installation aus instance/toolbar.html (siehe server/config.ts).
+ *  {host} steht darin für den Namen oder die IP, unter der diese Seite geöffnet wurde. */
+function LocalTools({ html }: { html: string }) {
+  if (!html) return null;
+  return <div className="local-tools" dangerouslySetInnerHTML={{ __html: html.replaceAll("{host}", window.location.hostname) }} />;
 }
 
 export default function App() {
@@ -159,12 +149,14 @@ export default function App() {
     user: User | null;
     users: User[];
     buildVolume: [number, number, number];
+    toolbar: string;
   }>({
     loading: true,
     setupNeeded: false,
     user: null,
     users: [],
     buildVolume: [256, 256, 256],
+    toolbar: "",
   });
   const [usersOpen, setUsersOpen] = useState(false);
   const [usageOpen, setUsageOpen] = useState(false);
@@ -188,6 +180,7 @@ export default function App() {
           user: s.user,
           users: s.users ?? [],
           buildVolume: s.buildVolume ?? [256, 256, 256],
+          toolbar: s.toolbar ?? "",
         });
       })
       .catch(() => setState((s) => ({ ...s, loading: false })));
@@ -281,7 +274,7 @@ export default function App() {
             {t("Abmelden")}
           </button>
         </div>
-        <MainForgeLink />
+        <LocalTools html={state.toolbar} />
       </header>
       {paletteOpen && <CommandPalette close={() => setPaletteOpen(false)} open={(id) => (window.location.hash = `#/p/${id}`)} commands={commands} />}
       {usersOpen && <UsersDialog close={() => setUsersOpen(false)} />}

@@ -2,6 +2,7 @@ node_modules/
 dist/
 data/
 .env
+instance/
 *.log
 agent-workspace/
 scratch/

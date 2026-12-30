@@ -135,8 +135,9 @@ code {
 .user-box { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 14px; }
 .user-box .link-btn { color: var(--muted); }
 .user-box .link-btn:hover { color: var(--text); }
-.mf-link { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; opacity: 0.85; }
-.mf-link:hover, .mf-link:focus-visible { opacity: 1; background: var(--panel); }
+.local-tools { display: flex; flex: none; gap: 4px; }
+.local-tools a { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; opacity: 0.85; }
+.local-tools a:hover, .local-tools a:focus-visible { opacity: 1; background: var(--panel); }
 main { flex: 1; min-height: 0; overflow: auto; }
 
 /* Strg+K */
